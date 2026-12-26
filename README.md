@@ -74,7 +74,7 @@ The app's key works like a password for your Moodle account, so treat it like on
 
 ## What's been tested
 
-The tests run the whole program against a pretend Moodle. On Linux, the app and the add-on (in Firefox) were also tried on Moodle's public demo site. The add-on hasn't been tried in Chrome yet, or signed in at York or any other school. The Windows and Mac notifications and hourly checks are written but haven't been tried on real computers yet. If something breaks, please [open an issue](../../issues).
+The tests run the whole program against a pretend Moodle. On Linux, the app and the add-on (in Firefox and Chrome) were also tried on Moodle's public demo site. The add-on hasn't been tried signed in at York or any other school yet. The Windows and Mac notifications and hourly checks are written but haven't been tried on real computers yet. If something breaks, please [open an issue](../../issues).
 
 ```
 python3 -m unittest discover tests

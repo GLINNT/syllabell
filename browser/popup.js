@@ -54,7 +54,7 @@ async function draw() {
 function forget(slots) {
   return el("button", { className: "plain", textContent: "Stop and forget", onclick: async () => {
     const { origins = [] } = await api.permissions.getAll();
-    if (origins.length) await api.permissions.remove({ origins });
+    if (origins.length) await api.permissions.remove({ origins }).catch(() => {}); // still delete what's saved
     await api.storage.local.remove(slots);
     draw();
   } });
