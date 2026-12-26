@@ -20,6 +20,7 @@ shot("1-pick");
 await home(`choose("Practice school", "${SITE}")`); await sleep(500); shot("2-welcome");
 await home(`document.querySelector(".key").click()`);
 await until("the sign-in page", () => school(`!!document.querySelector("#username")`)); await sleep(1500); shot("3-signin");
+assert.equal(await home(`!!state.checked`), false, "a guest must not count as signed in");
 assert.equal(await school(`typeof phone`), "undefined", "the school's page must not reach the app");
 await school(`document.querySelector("#username").value="student";document.querySelector("#password").value="moodle26";document.querySelector("#loginbtn").click()`);
 await until("the first check", () => home(`!!state.checked`), 90); await sleep(1500); shot("4-first-check");

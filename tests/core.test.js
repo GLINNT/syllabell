@@ -33,3 +33,9 @@ test("reminds once per date", () => {
   assert.equal(c.reminders({ ...s, told: ["1@1000"] }, 500).length, 0);
   assert.equal(c.reminders({ ...s, told: ["1@900"] }, 500).length, 1);
 });
+
+test("a guest or signed-out page is a visitor, a signed-in one isn't", () => {
+  const { visitor } = require("../browser/core.js"), out = ["https://m.test/login/logout.php?sesskey=a"], login = ["https://m.test/login/index.php"];
+  assert.equal(visitor('"userId":1,', login), true); assert.equal(visitor('"userId":0,', []), true); assert.equal(visitor("", login), true);
+  assert.equal(visitor('"userId":56,', out), false); assert.equal(visitor("", out), false); assert.equal(visitor("", []), false);
+});

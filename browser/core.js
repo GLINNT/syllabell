@@ -11,6 +11,15 @@ function readConfig(text) {
   return root && key ? { root: JSON.parse(`"${root[1]}"`), key: key[1] } : null;
 }
 
+// Some schools let visitors look around as a guest, who has no courses and nothing due.
+// That must never be mistaken for "all clear". user is Moodle's number for you: 0 is nobody, 1 is the guest.
+function visitor(text, links) {
+  const user = /"userId":"?(\d+)/.exec(text);
+  if (user && Number(user[1]) <= 1) return true;
+  const has = part => links.some(l => l.includes(part));
+  return has("/login/index.php") && !has("/login/logout.php");
+}
+
 function plain(text) {
   return String(text ?? "").replace(/<[^>]*>/g, "").replace(/&(amp|lt|gt|quot|#0?39|nbsp);/g,
     (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " })[e] ?? "'").trim();
@@ -51,4 +60,4 @@ function reminders(state, now) {
   return (state.due ?? []).filter(d => d.when > now && d.when - now <= DAY && !told.has(`${d.id}@${d.when}`));
 }
 
-if (typeof module !== "undefined") module.exports = { readConfig, plain, ownLink, courseItems, update, reminders };
+if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, ownLink, courseItems, update, reminders };

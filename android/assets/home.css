@@ -8,7 +8,7 @@ h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}button,input{font:inherit;color
 .field{background:var(--field);color:var(--on);padding:14px 20px 24px;border-radius:0 0 28px 28px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}.top strong{font:700 19px Display,system-ui}
 .top button{min-height:48px;padding:0 0 0 16px;color:var(--onsoft);font-weight:600}
-.field h1{font-size:23px;line-height:1.2;font-weight:600;margin-top:18px}.huge{font-size:76px;line-height:.98;font-weight:800;margin:2px 0 8px;letter-spacing:-.045em}
+.field h1{font-size:23px;line-height:1.2;font-weight:600;margin-top:18px}.field .huge{color:#fff;font-size:76px;line-height:.98;font-weight:800;margin:2px 0 8px;letter-spacing:-.045em}
 .welcome h1{font-size:42px;line-height:1;font-weight:800;margin:26px 0 12px;letter-spacing:-.035em}.field p{color:var(--onsoft)}
 .key{display:block;width:100%;min-height:54px;border-radius:27px;background:var(--key);color:var(--keyink);font-weight:700;margin-top:18px;padding:12px 20px}
 .key:active,.row:active{transform:scale(.985)}

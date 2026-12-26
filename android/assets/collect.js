@@ -5,8 +5,8 @@
   if (globalThis.syllabellBusy) return;
   globalThis.syllabellBusy = true;
   globalThis.syllabellResult = "";
-  const config = readConfig([...document.scripts].map(s => s.text).join("\n"));
-  if (!config || new URL(config.root).origin !== location.origin) { globalThis.syllabellResult = "signedOut"; return; }
+  const text = [...document.scripts].map(s => s.text).join("\n"), config = readConfig(text);
+  if (!config || visitor(text, [...document.links].map(a => a.href)) || new URL(config.root).origin !== location.origin) { globalThis.syllabellResult = "signedOut"; return; }
 
   async function ask(method, args) {
     const r = await fetch(`${config.root}/lib/ajax/service.php?sesskey=${config.key}&info=${method}`, {
@@ -31,6 +31,7 @@
       try { groups[`c${c.id}`] = courseItems(course, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root); }
       catch (e) { if (e.signedOut) throw e; missed.push(course.name); }
     }
+    if (!list.courses.length) missed.push("any current courses");
     let due;
     try {
       const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: Math.floor(Date.now() / 1000) });

@@ -3,11 +3,11 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), vm = require("node:vm"), path = require("node:path");
 const read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
 const CORE = read("../browser/core.js");
-const PAGE = 'var M={};M.cfg={"wwwroot":"https:\\/\\/moodle.test","sesskey":"abc"};';
+const PAGE = 'var M={};M.cfg={"wwwroot":"https:\\/\\/moodle.test","sesskey":"abc","userId":56};';
 
-async function collect(answers, { script = PAGE, origin = "https://moodle.test" } = {}) {
+async function collect(answers, { script = PAGE, origin = "https://moodle.test", links = ["https://moodle.test/login/logout.php?sesskey=abc"] } = {}) {
   const asked = [];
-  const c = vm.createContext({ document: { scripts: [{ text: script }] }, location: { origin }, URL, Date, JSON,
+  const c = vm.createContext({ document: { scripts: [{ text: script }], links: links.map(href => ({ href })) }, location: { origin }, URL, Date, JSON,
     fetch: async (url, o) => { const { methodname } = JSON.parse(o.body)[0]; asked.push(url); return { json: async () => [answers[methodname]] }; } });
   vm.runInContext(CORE + "\n" + read("assets/collect.js"), c);
   await new Promise(r => setTimeout(r, 30));
@@ -27,6 +27,15 @@ test("reads courses and due dates, and keeps links on the school's site", async 
 test("says when you're signed out", async () => {
   const no = { error: true, exception: { errorcode: "servicerequireslogin", message: "x" } };
   assert.equal((await collect({ core_course_get_enrolled_courses_by_timeline_classification: no })).result, "signedOut");
+});
+test("a guest is not 'all clear'", async () => {
+  for (const o of [{ script: PAGE.replace("56", "1") }, { script: PAGE.replace("56", "0") }, { script: PAGE.replace(',"userId":56', ""), links: ["https://moodle.test/login/index.php"] }]) {
+    const r = await collect(good, o); assert.equal(r.result, "signedOut"); assert.equal(r.asked.length, 0);
+  }
+});
+test("no courses is said out loud", async () => {
+  const r = await collect({ ...good, core_course_get_enrolled_courses_by_timeline_classification: { data: { courses: [] } } });
+  assert.match(JSON.parse(r.result).problem, /any current courses/);
 });
 test("does nothing on a page that isn't the school's Moodle", async () => {
   for (const o of [{ script: "" }, { origin: "https://other.test" }]) { const r = await collect(good, o); assert.equal(r.result, "signedOut"); assert.equal(r.asked.length, 0); }
