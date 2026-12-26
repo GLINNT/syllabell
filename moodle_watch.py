@@ -11,7 +11,7 @@ import argparse, base64, binascii, hashlib, html, http.client, json, os, platfor
 import subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 USER_AGENT = f"moodle-watch/{VERSION}"
 ADDON = "If your school blocks this app, use the browser add-on: https://github.com/GLINNT/moodle-watch#browser-add-on"
 MAX_FILE = 100 * 1024 * 1024
@@ -295,20 +295,23 @@ def check(m: Moodle, conf: dict, state: dict) -> list[dict]:
 # ---------- what people see ----------
 
 CSS = """
-:root{color-scheme:light dark;--bg:#fff;--ink:#14213d;--soft:#eef2f9;--go:#0b57d0;--late:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#10141c;--ink:#e9edf5;--soft:#1c2330;--go:#8ab4f8;--late:#ff8a80}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:40px 24px 96px}h1{font-size:clamp(34px,7vw,60px);line-height:1;letter-spacing:-.03em;margin:0 0 12px}
-h2{font-size:28px;letter-spacing:-.02em;margin:64px 0 16px}p{margin:0}ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-li{background:var(--soft);padding:16px 20px;border-radius:4px;overflow-wrap:anywhere}a{color:var(--go);font-weight:650;text-underline-offset:3px}
-.due{display:grid;grid-template-columns:190px 1fr;gap:4px 24px}.soon b{color:var(--late)}details{margin-top:8px}summary{cursor:pointer}
-pre{white-space:pre-wrap;font:inherit;margin:8px 0 0}@media(max-width:560px){.due{grid-template-columns:1fr}}
+:root{color-scheme:light dark;--bg:#fff;--ink:#14213d;--mute:#56607a;--soft:#f1f4f9;--go:#0b57d0;--late:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#10141c;--ink:#e9edf5;--mute:#a5b0c5;--soft:#1a202c;--go:#8ab4f8;--late:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Segoe UI",Inter,"Fira Sans",Roboto,"Noto Sans",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:48px 32px 72px}h1{font-size:40px;line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px}p{margin:0;color:var(--mute)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:36px;align-items:start}
+ul{list-style:none;margin:0;padding:8px;background:var(--soft);border-radius:12px}li{padding:12px;overflow-wrap:anywhere;color:var(--mute)}
+a{color:var(--ink);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid var(--go);outline-offset:2px;border-radius:4px}
+li>a:first-child,.due a{display:block;font-size:17px}.more a,summary{color:var(--go);font-weight:600}
+.due{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start}.due b{color:var(--ink);font-size:17px;white-space:nowrap}.soon b{color:var(--late)}
+details,.more{margin-top:6px}summary{cursor:pointer}pre{white-space:pre-wrap;font:inherit;color:var(--ink);margin:6px 0 0}
+@media(max-width:760px){main{padding:28px 16px 48px}h1{font-size:32px}.cols{grid-template-columns:1fr;margin-top:24px}}
 """
 
 
 def link(url: str, label: str) -> str:
     ok = re.match(r"https?://", url)
-    return f'<a href="{html.escape(url)}">{html.escape(label)}</a>' if ok else html.escape(label)
+    return f'<a href="{html.escape(url)}">{html.escape(label)}</a>' if ok else f"<div>{html.escape(label)}</div>"
 
 
 def left(ts: float, now: float) -> str:
@@ -319,8 +322,8 @@ def left(ts: float, now: float) -> str:
 def page(state: dict, now: float | None = None) -> str:
     now, e = now or time.time(), html.escape
     due = sorted((d for d in state.get("dates", {}).values() if d["time"] > now), key=lambda d: d["time"])
-    rows = [f'<li class="due{" soon" if d["time"] - now < 172800 else ""}"><span><b>{left(d["time"], now)}</b><br>'
-            f'{nice_time(d["time"])}</span><span>{link(d["link"], d["title"])}<br>{e(d["course"])}</span></li>' for d in due]
+    rows = [f'<li class="due{" soon" if d["time"] - now < 172800 else ""}"><span>{link(d["link"], d["title"])}'
+            f'{e(d["course"])}, {nice_time(d["time"])}</span><b>{left(d["time"], now)}</b></li>' for d in due]
     news = []
     for n in state.get("news", []):
         extra = ""
@@ -328,17 +331,17 @@ def page(state: dict, now: float | None = None) -> str:
             extra = f"<br>{'Moved to' if n.get('was') else 'Due'} {nice_time(n['when'])}"
             extra += f", was {nice_time(n['was'])}" if n.get("was") else ""
         if n.get("file"):
-            extra += f'<br><a href="{e(urllib.parse.quote(n["file"]))}">Open the saved copy</a>'
+            extra += f'<div class="more"><a href="{e(urllib.parse.quote(n["file"]))}">Open the saved copy</a></div>'
         if n.get("text"):
             extra += f"<details><summary>Read it</summary><pre>{e(n['text'])}</pre></details>"
-        news.append(f'<li>{link(n["link"], n["title"])}<br>{e(n["course"])}, {KINDS[n["kind"]]}, '
-                    f'found {nice_time(n["found"])}{extra}</li>')
+        news.append(f'<li>{link(n["link"], n["title"])}{e(n["course"])}, '
+                    f'{"date change" if n.get("was") else KINDS[n["kind"]]}, {nice_time(n["found"])}{extra}</li>')
     host = urllib.parse.urlsplit(state.get("site", "")).hostname or "Moodle"
     return (f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             f'<title>Moodle Watch</title><style>{CSS}</style><main><h1>{f"{len(due)} coming up" if due else "Nothing due"}</h1>'
             f'<p>{e(host)}, checked {nice_time(state.get("checked", now))}</p>'
-            f'<h2>Due next</h2>{"<ul>" + "".join(rows) + "</ul>" if rows else "<p>No upcoming dates on Moodle. Your syllabus may still have some.</p>"}'
-            f'<h2>What&#39;s new</h2>{"<ul>" + "".join(news) + "</ul>" if news else "<p>Nothing new since you set this up.</p>"}</main></html>')
+            f'<div class="cols"><section><h2>Due next</h2>{"<ul>" + "".join(rows) + "</ul>" if rows else "<p>No upcoming dates on Moodle. Your syllabus may still have some.</p>"}</section>'
+            f'<section><h2>What&#39;s new</h2>{"<ul>" + "".join(news) + "</ul>" if news else "<p>Nothing new since you set this up.</p>"}</section></div></main></html>')
 
 
 def calendar(dates: dict) -> str:
@@ -560,13 +563,14 @@ def run_check(quiet: bool = False) -> Path:
 def demo() -> Path:
     """Made-up courses, so people can see the page before setting anything up."""
     now, site = time.time(), "https://moodle.example.edu"
-    d = lambda c, t, h: {"course": c, "title": t, "time": now + h * 3600, "link": site}
+    day = lambda n, hour=23, minute=59: time.mktime((*time.localtime(now + n * 86400)[:3], hour, minute, 0, 0, 0, -1))
+    d = lambda c, t, when: {"course": c, "title": t, "time": when, "link": site}
     n = lambda c, k, t, h, **x: {"key": t, "course": c, "kind": k, "title": t, "found": now - h * 3600, "link": site, **x}
     state = {"site": site, "checked": now, "dates": {
-        "a": d("CS 101", "Lab 4: Linked lists", 20), "b": d("MATH 210", "Problem set 6", 76), "c": d("CS 101", "Midterm 2", 220)},
+        "a": d("CS 101", "Lab 4: Linked lists", day(1)), "b": d("MATH 210", "Problem set 6", day(3)), "c": d("CS 101", "Midterm 2", day(9, 13, 30))},
         "news": [n("CS 101", "file", "Week 7 slides.pdf", 1),
                  n("MATH 210", "announcement", "Room change for Thursday", 3, text="Thursday's class is in Room 204 this week."),
-                 n("MATH 210", "date", "Problem set 6", 5, when=now + 76 * 3600, was=now + 28 * 3600),
+                 n("MATH 210", "date", "Problem set 6", 5, when=day(3), was=day(2)),
                  n("CS 101", "assign", "Lab 4: Linked lists", 26)]}
     return save_outputs(Path(tempfile.mkdtemp(prefix="moodle-watch-demo-")), state)
 
