@@ -14,7 +14,9 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -36,7 +38,7 @@ public class MainActivity extends Activity {
     private TextView address;
     private SharedPreferences saved;
     private String root = "";
-    private boolean wantCheck, browsing, sentToSignIn;
+    private boolean wantCheck, browsing, sentToSignIn, badPage;
     private int round; // a new number makes older timers stop
 
     @Override protected void onCreate(Bundle b) {
@@ -63,10 +65,18 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !"https".equals(r.getUrl().getScheme());
             }
-            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { showAddress(url); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { badPage = false; showAddress(url); }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) { badPage = true; stopWith("Couldn't reach your school's site. Check your internet and try again."); }
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse a) {
+                if (!r.isForMainFrame()) return;
+                badPage = true; // an error page isn't a sign-out. If you're looking at it, it stays up.
+                if (wantCheck && !browsing) stopWith("Your school's site has a problem right now (error " + a.getStatusCode() + "). Try again later.");
+            }
             @Override public void onPageFinished(WebView v, String url) {
                 showAddress(url);
-                if (wantCheck && Reader.sameSite(url, root)) read(round);
+                if (wantCheck && !badPage && Reader.sameSite(url, root)) read(round);
             }
         });
 
@@ -155,6 +165,13 @@ public class MainActivity extends Activity {
             saved.edit().remove("askedSignIn").apply();
             home.evaluateJavascript("fromSchool(" + answer + ")", null);
         });
+    }
+
+    /** Something went wrong that isn't a sign-out: keep what's saved and say what happened. */
+    private void stopWith(String why) {
+        wantCheck = browsing = false; round++;
+        panel.setVisibility(View.INVISIBLE);
+        tell("problem", why);
     }
 
     private void needSignIn() {

@@ -10,7 +10,9 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.CookieManager;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import org.json.JSONArray;
@@ -48,10 +50,13 @@ public class Sweep extends JobService {
         school.getSettings().setAllowFileAccess(false);
         school.getSettings().setAllowContentAccess(false);
         school.setWebViewClient(new WebViewClient() {
-            private boolean started;
+            private boolean started, badPage;
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { badPage = false; }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) { badPage = true; tryLater(p); } }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse a) { if (r.isForMainFrame()) { badPage = true; tryLater(p); } }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !"https".equals(r.getUrl().getScheme()); }
             @Override public void onPageFinished(WebView v, String url) {
-                if (!going || started || !Reader.sameSite(url, root)) return;
+                if (!going || started || badPage || !Reader.sameSite(url, root)) return;
                 started = true;
                 Reader.read(v, root, () -> going, answer -> {
                     if (answer == null) finish(p);
@@ -103,6 +108,13 @@ public class Sweep extends JobService {
             Reminders.show(this, Reminders.SIGN_IN, "Sign in to keep checking", "Your school signed you out. Reminders you already have still work.");
         }
         finish(p);
+    }
+
+    /** No internet or a broken site isn't a sign-out. The phone tries again after a while. */
+    private void tryLater(JobParameters p) {
+        if (!going) return;
+        stop();
+        jobFinished(p, true);
     }
 
     private void finish(JobParameters p) {
