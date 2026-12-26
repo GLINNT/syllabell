@@ -16,7 +16,7 @@ const home = (x, m) => run(u => u.startsWith("file:"), x, m), school = x => run(
 async function until(what, fn, seconds = 60) { for (let i = 0; i < seconds; i++) { const v = await fn().catch(() => 0); if (v) return v; await sleep(1000); } shot("failed"); throw new Error("Gave up waiting for " + what); }
 
 console.log("web view:", (await (await fetch("http://127.0.0.1:9222/json/version")).json())["User-Agent"]);
-await until("internet on the pretend phone", async () => adb("shell ping -c1 -W2 school.moodledemo.net || true").toString().includes("1 received"), 90);
+await until("internet on the pretend phone", async () => adb("shell ping -c1 -W1 school.moodledemo.net 2>&1 || true").toString().includes("PING school.moodledemo.net ("), 90);
 shot("1-pick");
 await home(`choose("Practice school", "${SITE}")`); await sleep(500); shot("2-welcome");
 await home(`document.querySelector(".key").click()`);
@@ -50,7 +50,7 @@ assert.equal(await home(`signIn`), false); assert.equal(await home(`JSON.stringi
 adb("shell input keyevent HOME"); await sleep(3000); adb(`shell cmd jobscheduler run -f ${PKG} 6`); await sleep(12000);
 assert.ok(!note().includes("Sign in to keep checking"), "no internet was taken for a sign-out");
 adb("shell cmd connectivity airplane-mode disable");
-await until("the internet to come back", async () => adb("shell ping -c1 -W2 school.moodledemo.net || true").toString().includes("1 received"), 90);
+await until("the internet to come back", async () => adb("shell ping -c1 -W1 school.moodledemo.net 2>&1 || true").toString().includes("PING school.moodledemo.net ("), 90);
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500); await home(`check(false)`);
 await until("a normal check after that", () => home(`!busy && !notice && state.checked > ${JSON.parse(kept)[0]}`), 90); console.log("no internet: said so, kept the deadlines, no false sign-out, and recovered");
 
