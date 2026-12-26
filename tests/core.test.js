@@ -1,0 +1,35 @@
+const { test } = require("node:test"), assert = require("node:assert");
+const c = require("../browser/core.js");
+const root = "https://m.example.edu/moodle";
+test("reads Moodle's address and session key", () => {
+  assert.deepEqual(c.readConfig('M.cfg = {"wwwroot":"https:\\/\\/m.example.edu\\/moodle","sesskey":"aB3"};'), { root, key: "aB3" });
+  assert.equal(c.readConfig("just a page"), null);
+});
+test("links can only go to the school", () => {
+  assert.equal(c.ownLink("https://evil.example/x", root), root);
+  assert.equal(c.ownLink("javascript:alert(1)", root), root);
+  assert.equal(c.ownLink(root + "/mod/quiz/view.php?id=1&amp;a=2", root), root + "/mod/quiz/view.php?id=1&a=2");
+});
+test("skips labels and names the kinds", () => {
+  const got = c.courseItems({ id: 1, name: "CS" }, { cm: [{ id: 1, name: "Hi", module: "label" }, { id: 2, name: "A &amp; B", module: "assign", url: root + "/a" }] }, root);
+  assert.deepEqual(got.map(g => [g.id, g.title, g.kind]), [["m2", "A & B", "assignment"]]);
+});
+test("first look is quiet, then only new things count", () => {
+  const a = { id: "m1" }, b = { id: "m2" };
+  const one = c.update({}, { groups: { c1: [a] } }, 10);
+  assert.equal(one.fresh.length, 0);
+  const two = c.update(one.state, { groups: { c1: [a, b], c2: [{ id: "m9" }] } }, 20);
+  assert.deepEqual(two.fresh.map(f => f.id), ["m2"]);
+  assert.equal(c.update(two.state, { groups: { c1: [a, b] } }, 30).fresh.length, 0);
+});
+test("a course that couldn't be read isn't forgotten", () => {
+  const one = c.update({}, { groups: { c1: [{ id: "m1" }] }, due: [{ id: 5 }] }, 1);
+  const two = c.update(one.state, { groups: {} }, 2);
+  assert.deepEqual([two.state.seen, two.state.due], [{ c1: ["m1"] }, [{ id: 5 }]]);
+});
+test("reminds once per date", () => {
+  const s = { due: [{ id: 1, when: 1000 }, { id: 2, when: 999999 }] };
+  assert.equal(c.reminders(s, 500).length, 1);
+  assert.equal(c.reminders({ ...s, told: ["1@1000"] }, 500).length, 0);
+  assert.equal(c.reminders({ ...s, told: ["1@900"] }, 500).length, 1);
+});
