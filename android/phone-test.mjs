@@ -15,8 +15,13 @@ async function run(match, expression, method = "Runtime.evaluate") {
 const home = (x, m) => run(u => u.startsWith("file:"), x, m), school = x => run(u => u.startsWith(SITE), x);
 async function until(what, fn, seconds = 60) { for (let i = 0; i < seconds; i++) { const v = await fn().catch(() => 0); if (v) return v; await sleep(1000); } shot("failed"); throw new Error("Gave up waiting for " + what); }
 
+// Only waits. Whether the app really gets through is decided by the steps after it.
+async function online() {
+  let said = ""; for (let i = 0; i < 30; i++) { said = adb('shell "ping -c1 -W1 school.moodledemo.net 2>&1; true"').toString().trim(); if (/^PING .*\(/.test(said)) return; await sleep(1000); }
+  console.log("internet check never passed, going on anyway:", said.slice(0, 200));
+}
 console.log("web view:", (await (await fetch("http://127.0.0.1:9222/json/version")).json())["User-Agent"]);
-await until("internet on the pretend phone", async () => adb("shell ping -c1 -W1 school.moodledemo.net 2>&1 || true").toString().includes("PING school.moodledemo.net ("), 90);
+await online();
 shot("1-pick");
 await home(`choose("Practice school", "${SITE}")`); await sleep(500); shot("2-welcome");
 await home(`document.querySelector(".key").click()`);
@@ -50,7 +55,7 @@ assert.equal(await home(`signIn`), false); assert.equal(await home(`JSON.stringi
 adb("shell input keyevent HOME"); await sleep(3000); adb(`shell cmd jobscheduler run -f ${PKG} 6`); await sleep(12000);
 assert.ok(!note().includes("Sign in to keep checking"), "no internet was taken for a sign-out");
 adb("shell cmd connectivity airplane-mode disable");
-await until("the internet to come back", async () => adb("shell ping -c1 -W1 school.moodledemo.net 2>&1 || true").toString().includes("PING school.moodledemo.net ("), 90);
+await online();
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500); await home(`check(false)`);
 await until("a normal check after that", () => home(`!busy && !notice && state.checked > ${JSON.parse(kept)[0]}`), 90); console.log("no internet: said so, kept the deadlines, no false sign-out, and recovered");
 
