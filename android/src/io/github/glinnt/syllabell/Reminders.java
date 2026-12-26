@@ -32,7 +32,7 @@ public class Reminders extends BroadcastReceiver {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(channel, due ? "Due dates" : "What's new", due ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        m.notify(id, new Notification.Builder(c, channel).setSmallIcon(android.R.drawable.ic_popup_reminder)
+        m.notify(id, new Notification.Builder(c, channel).setSmallIcon(R.drawable.ring).setColor(0xFF0B5A3A)
             .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).build());
     }

@@ -72,12 +72,17 @@ public class MainActivity extends Activity {
 
         Button back = new Button(this);
         back.setText("Done");
+        back.setAllCaps(false);
+        back.setTextColor(Color.WHITE);
+        back.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        back.setBackgroundColor(Color.TRANSPARENT);
         back.setOnClickListener(v -> closeSchool());
         address = new TextView(this);
         address.setSingleLine(true);
-        address.setTextColor(Color.BLACK);
+        address.setTextColor(Color.rgb(207, 230, 217));
         address.setPadding(24, 0, 24, 0);
         LinearLayout bar = new LinearLayout(this);
+        bar.setBackgroundColor(Color.rgb(11, 90, 58));
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(back);
         bar.addView(address, new LinearLayout.LayoutParams(0, -2, 1));

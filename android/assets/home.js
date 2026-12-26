@@ -75,7 +75,7 @@ function strip(due) {
 function main() {
   const now = Date.now() / 1000, due = (state.due ?? []).filter(d => d.when > now), news = (state.news ?? []).slice(0, 20), [next] = due;
   const out = [el("header", { className: "field" }, el("div", { className: "top" }, el("strong", { textContent: "Syllabell" }), button("Settings", () => { settings = true; draw(); scrollTo(0, 0); }, "")),
-    ...(next ? [el("h1", { textContent: `${next.title} is due in` }), el("p", { className: "huge", textContent: left(next.when) }), el("p", { textContent: [whenText(next.when), next.course].filter(Boolean).join(", ") })]
+    ...(next ? [el("h1", { textContent: "Due in" }), el("p", { className: "huge", textContent: left(next.when) }), el("p", { className: "what", textContent: next.title }), el("p", { textContent: [whenText(next.when), next.course].filter(Boolean).join(", ") })]
       : [el("h1", { className: "huge", textContent: "All clear" }), el("p", { textContent: "Your school's site isn't showing anything due." })]),
     strip(due), ...(next ? [button("Open it", () => phone.open(next.url))] : []))];
   if (signIn) out.push(el("div", { className: "note" }, el("strong", { textContent: "Your school signed you out" }), el("p", { textContent: "These are the deadlines from your last check." }), button("Sign in again", () => check(true))));

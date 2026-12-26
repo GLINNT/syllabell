@@ -3,13 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:?}; BT=$(ls -d "$SDK"/build-tools/3[5-9]* | grep -v rc | sort -V | tail -1); JAR=$SDK/platforms/android-35/android.jar
-rm -rf out; mkdir -p out/assets out/classes out/res/drawable
-cp assets/* out/assets/; cp ../browser/core.js out/assets/; cp ../browser/icon.png out/res/drawable/
+rm -rf out; mkdir -p out/assets out/classes
+cp assets/* out/assets/; cp ../browser/core.js out/assets/;
 python3 schools.py > out/assets/schools.js
-"$BT/aapt2" compile --dir out/res -o out/res.zip
+"$BT/aapt2" compile --dir res -o out/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 1 --version-name 0.1 --debug-mode -A out/assets -o out/base.apk out/res.zip
-javac -Xlint:all,-options,-deprecation -source 11 -target 11 -classpath "$JAR" -d out/classes $(find src -name '*.java')
+  --version-code 1 --version-name 0.1 --debug-mode -A out/assets --java out/gen -o out/base.apk out/res.zip
+javac -Xlint:all,-options,-deprecation -source 11 -target 11 -classpath "$JAR" -d out/classes $(find src out/gen -name '*.java')
 "$BT/d8" --min-api 26 --lib "$JAR" --output out $(find out/classes -name '*.class')
 (cd out && zip -q base.apk classes.dex)
 "$BT/zipalign" -f 4 out/base.apk out/aligned.apk
