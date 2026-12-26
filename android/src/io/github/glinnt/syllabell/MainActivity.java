@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private TextView address;
     private SharedPreferences saved;
     private String root = "";
-    private boolean wantCheck, browsing;
+    private boolean wantCheck, browsing, sentToSignIn;
     private int round; // a new number makes older timers stop
 
     @Override protected void onCreate(Bundle b) {
@@ -134,7 +134,15 @@ public class MainActivity extends Activity {
 
     private void read(int mine) {
         Reader.read(school, root, () -> mine == round && wantCheck, answer -> {
-            if (Reader.SIGNED_OUT.equals(answer)) { if (!browsing) needSignIn(); return; }
+            if (Reader.SIGNED_OUT.equals(answer)) {
+                if (!browsing) needSignIn();
+                else if (!sentToSignIn) { // some schools show a public front page first
+                    sentToSignIn = true;
+                    String at = Uri.parse(school.getUrl()).getPath();
+                    if (at == null || !at.contains("/login/")) school.loadUrl(root + "/login/index.php");
+                }
+                return;
+            }
             wantCheck = false; round++;
             if (answer == null) { tell("problem", "The school's site took too long. Try again."); return; }
             if (browsing) { browsing = false; panel.setVisibility(View.INVISIBLE); }
@@ -169,7 +177,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void check(String site, boolean show) {
             ui.post(() -> {
                 if (!Reader.sameSite(site, site)) return;
-                root = site; wantCheck = true; browsing = show;
+                root = site; wantCheck = true; browsing = show; sentToSignIn = false;
                 int mine = ++round;
                 panel.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
                 school.loadUrl(site + "/my/");
