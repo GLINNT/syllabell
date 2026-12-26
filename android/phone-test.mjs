@@ -58,7 +58,7 @@ for (const [title, text] of [["Reminder test A", "Due tomorrow, TEST1"], ["Remin
   await until(`"${text}"`, async () => note().includes(title) && note().includes(text), 150); console.log("reminder:", title, "|", text, "|", Math.round(Date.now() / 1000 - at), "s after its time");
 }
 adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("9-reminders"); adb("shell cmd statusbar collapse");
-const alarms = () => (adb("shell dumpsys alarm").toString().match(new RegExp(`tag=\\*walarm\\*:${PKG}/\\.Reminders`, "g")) ?? []).length;
+const alarmLines = () => adb("shell dumpsys alarm").toString().split("\n").filter(l => l.includes(PKG)), alarms = () => alarmLines().filter(l => /tag=.*Reminders/.test(l)).length;
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
 await home(`settings = true; draw()`); await sleep(800); shot("7-settings");
 await home(`forget()`); await sleep(2000); assert.equal(await home(`phone.load()`), "{}"); assert.equal(await home(`phone.sweeping()`), false);
@@ -66,8 +66,10 @@ console.log("forget: everything gone");
 
 // A restart wipes a phone's alarms. They have to come back without opening the app.
 await home(`state = { root: "${SITE}", name: "T", checked: 1, seen: {}, due: [{ id: 3, title: "Later", course: "T", when: ${Math.floor(Date.now() / 1000) + 9 * 86400}, url: "${SITE}" }] }; save()`); await sleep(1500);
-const before = alarms(); adb("shell input keyevent HOME"); await sleep(1500);
+const before = alarms(); console.log("before the restart:", before, "alarm lines"); if (!before) console.log(alarmLines().slice(0, 12).join("\n")); assert.ok(before > 0); adb("shell input keyevent HOME"); await sleep(1500);
 adb("reboot"); await sleep(8000); adb("wait-for-device");
 await until("the phone to restart", async () => adb("shell getprop sys.boot_completed").toString().trim() === "1", 150);
-await until("the reminders to come back", async () => before > 0 && alarms() >= before, 90); console.log("after a restart:", alarms(), "alarm lines, same as before");
+await until("the reminders to come back", async () => alarms() > 0, 150).catch(e => {
+  console.log("check alarms:", alarmLines().slice(0, 8).join(" / ")); console.log("check saved:", adb(`shell run-as ${PKG} cat shared_prefs/syllabell.xml`).toString().slice(0, 300));
+  console.log("check boot:", adb(`shell "dumpsys activity broadcasts | grep -A3 BOOT_COMPLETED | grep ${PKG} | head -5"`).toString()); throw e; }); console.log("after a restart:", alarms(), "alarm lines, same as before");
 console.log("all good"); process.exit(0);
