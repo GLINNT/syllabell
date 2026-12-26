@@ -12,9 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-22.04, file: moodle-watch, name: moodle-watch-linux}
-          - {os: macos-latest, file: moodle-watch, name: moodle-watch-mac}
-          - {os: windows-latest, file: moodle-watch.exe, name: moodle-watch-windows.exe}
+          - {os: ubuntu-22.04, file: syllabell, name: syllabell-linux}
+          - {os: macos-latest, file: syllabell, name: syllabell-mac}
+          - {os: windows-latest, file: syllabell.exe, name: syllabell-windows.exe}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
       - run: python -m unittest discover tests
       - run: node --test tests/core.test.js
       - run: pip install pyinstaller
-      - run: pyinstaller --onefile --name moodle-watch moodle_watch.py
+      - run: pyinstaller --onefile --name syllabell syllabell.py
       - run: ./dist/${{ matrix.file }} --version
         shell: bash
       - run: mv "dist/${{ matrix.file }}" "${{ matrix.name }}"
@@ -34,9 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cp LICENSE NOTICE browser/ && cd browser && zip -r ../moodle-watch-addon.zip .
+      - run: cp LICENSE NOTICE browser/ && cd browser && zip -r ../syllabell-addon.zip .
       - uses: actions/upload-artifact@v4
-        with: {name: moodle-watch-addon.zip, path: moodle-watch-addon.zip}
+        with: {name: syllabell-addon.zip, path: syllabell-addon.zip}
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, addon]
@@ -45,5 +45,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {merge-multiple: true}
-      - run: gh release create "$GITHUB_REF_NAME" moodle-watch-* --repo "$GITHUB_REPOSITORY" --generate-notes --draft
+      - run: gh release create "$GITHUB_REF_NAME" syllabell-* --repo "$GITHUB_REPOSITORY" --generate-notes --draft
         env: {GH_TOKEN: "${{ github.token }}"}

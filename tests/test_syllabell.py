@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import moodle_watch as mw
+import syllabell as mw
 
 KEY = "0123456789abcdef0123456789abcdef"
 
@@ -76,7 +76,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.popups = []
-        for p in (mock.patch.dict(os.environ, MOODLE_WATCH_CONFIG=str(self.dir / "conf")),
+        for p in (mock.patch.dict(os.environ, SYLLABELL_CONFIG=str(self.dir / "conf")),
                   mock.patch.object(mw, "notify", lambda *a: self.popups.append(a)), mock.patch.object(mw.webbrowser, "open")):
             p.start()
             self.addCleanup(p.stop)

@@ -2,8 +2,8 @@
 // the same questions Moodle's own dashboard asks, as you, and only reads.
 "use strict";
 
-if (!globalThis.moodleWatchReady) {
-  globalThis.moodleWatchReady = true;
+if (!globalThis.syllabellReady) {
+  globalThis.syllabellReady = true;
   const api = globalThis.browser ?? globalThis.chrome;
   const WAIT = 15 * 60;
   const config = readConfig([...document.scripts].map(s => s.text).join("\n"));
@@ -52,7 +52,7 @@ if (!globalThis.moodleWatchReady) {
   }
 
   // One check at a time, even with several Moodle tabs open.
-  const check = force => navigator.locks.request("moodle-watch", async () => {
+  const check = force => navigator.locks.request("syllabell", async () => {
     const now = Math.floor(Date.now() / 1000), slot = `site:${config.root}`;
     const old = (await api.storage.local.get(slot))[slot] ?? {};
     if (!force && now - (old.checked ?? 0) < WAIT) return;

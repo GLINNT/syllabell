@@ -1,8 +1,8 @@
-# Moodle Watch
+# Syllabell
 
-Moodle Watch checks your school's Moodle and tells you what's new: files, assignments, quizzes, announcements and due dates.
+Syllabell checks your school's Moodle and tells you what's new: files, assignments, quizzes, announcements and due dates. It used to be called Moodle Watch.
 
-![The Moodle Watch page: upcoming due dates, then what's new](docs/page.png)
+![The Syllabell page: upcoming due dates, then what's new](docs/page.png)
 
 **There are two versions: a browser add-on and an app.** Both show:
 
@@ -28,7 +28,7 @@ It only reads. It never submits, posts or changes anything on Moodle, and it nev
 
 ![The add-on: what's due next, then what's new](docs/addon.png)
 
-Download `moodle-watch-addon.zip` from [Releases](../../releases) and unzip it.
+Download `syllabell-addon.zip` from [Releases](../../releases) and unzip it.
 
 **Chrome, Edge or Brave**
 1. Open `chrome://extensions` and turn on **Developer mode**
@@ -38,7 +38,7 @@ Download `moodle-watch-addon.zip` from [Releases](../../releases) and unzip it.
 1. Open `about:debugging#/runtime/this-firefox`
 2. Press **Load Temporary Add-on** and pick `manifest.json`. Firefox removes it when you close the browser, until it's in Firefox's add-on store.
 
-Then open your school's Moodle, sign in, click the Moodle Watch button and press **Yes, watch this site**.
+Then open your school's Moodle, sign in, click the Syllabell button and press **Yes, watch this site**.
 
 It runs inside your own signed-in browser, only on the site you pick, and only when you open Moodle or press the button. It asks Moodle the same questions Moodle's own dashboard does. Reminders for due dates use what it saved last time, so it isn't checking in the background.
 
@@ -47,8 +47,8 @@ It runs inside your own signed-in browser, only on the site you pick, and only w
 Download it from [Releases](../../releases), or run it with [Python 3.9 or newer](https://www.python.org/downloads/):
 
 ```
-python3 moodle_watch.py demo
-python3 moodle_watch.py
+python3 syllabell.py demo
+python3 syllabell.py
 ```
 
 The first line shows made-up courses. The second sets it up: it asks for your school's Moodle address, helps you get a key, and offers to check every hour. On Windows, type `python` instead of `python3`.
@@ -64,7 +64,7 @@ The app always says what it is. If a school's firewall blocks it, it stops and p
 
 ## Privacy
 
-Moodle Watch collects nothing. The add-on keeps course names, due dates and what it has seen inside your browser, and **Stop and forget** deletes them.
+Syllabell collects nothing. The add-on keeps course names, due dates and what it has seen inside your browser, and **Stop and forget** deletes them.
 
 The app's key works like a password for your Moodle account, so treat it like one.
 
@@ -83,4 +83,4 @@ node --test tests/core.test.js
 
 ## License
 
-Copyright 2026 GLINNT. Free to use and change under the [Apache License 2.0](LICENSE), as long as the copyright notice stays. Not connected to Moodle or any school.
+Copyright 2026 GLINNT. Free to use and change under the [Apache License 2.0](LICENSE), as long as the copyright notice stays. Moodle™ is a trademark of Moodle Pty Ltd. Syllabell is not connected to or endorsed by Moodle or any school.

@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Moodle Watch",
-  "version": "0.2.2",
+  "name": "Syllabell",
+  "version": "0.3.0",
   "description": "Shows what's new and what's due on your school's Moodle. Read-only, and nothing leaves your browser.",
   "minimum_chrome_version": "121",
   "browser_specific_settings": {
     "gecko": {
-      "id": "moodle-watch@glinnt.github.io",
+      "id": "syllabell@glinnt.github.io",
       "strict_min_version": "140.0",
       "data_collection_permissions": { "required": ["none"] }
     }
@@ -14,6 +14,6 @@
   "permissions": ["activeTab", "alarms", "notifications", "scripting", "storage"],
   "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "background.js", "scripts": ["core.js", "background.js"] },
-  "action": { "default_popup": "popup.html", "default_title": "Moodle Watch" },
+  "action": { "default_popup": "popup.html", "default_title": "Syllabell" },
   "icons": { "128": "icon.png" }
 }

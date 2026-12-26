@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Moodle Watch: tells you what is new on your school's Moodle.
+"""Syllabell: tells you what is new on your school's Moodle.
 
 New files, assignments, quizzes, announcements and due dates end up on one page,
 in a calendar file and in a desktop notification. Read-only, never asks for your
@@ -11,9 +11,9 @@ import argparse, base64, binascii, hashlib, html, http.client, json, os, platfor
 import subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
-VERSION = "0.2.2"
-USER_AGENT = f"moodle-watch/{VERSION}"
-ADDON = "If your school blocks this app, use the browser add-on: https://github.com/GLINNT/moodle-watch#browser-add-on"
+VERSION = "0.3.0"
+USER_AGENT = f"syllabell/{VERSION}"
+ADDON = "If your school blocks this app, use the browser add-on: https://github.com/GLINNT/syllabell#browser-add-on"
 MAX_FILE = 100 * 1024 * 1024
 KEEP_NEWS = 200
 KINDS = {"assign": "assignment", "quiz": "quiz", "file": "file", "announcement": "announcement", "date": "date"}
@@ -30,13 +30,13 @@ class Offline(Problem):
 # ---------- where things live ----------
 
 def config_dir() -> Path:
-    if os.environ.get("MOODLE_WATCH_CONFIG"):
-        return Path(os.environ["MOODLE_WATCH_CONFIG"])
+    if os.environ.get("SYLLABELL_CONFIG"):
+        return Path(os.environ["SYLLABELL_CONFIG"])
     if os.name == "nt":
-        return Path(os.environ.get("APPDATA", Path.home())) / "moodle-watch"
+        return Path(os.environ.get("APPDATA", Path.home())) / "syllabell"
     if sys.platform == "darwin":
-        return Path.home() / "Library/Application Support/moodle-watch"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "moodle-watch"
+        return Path.home() / "Library/Application Support/syllabell"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "syllabell"
 
 
 def write(path: Path, text: str, private: bool = False) -> None:
@@ -338,7 +338,7 @@ def page(state: dict, now: float | None = None) -> str:
                     f'{"date change" if n.get("was") else KINDS[n["kind"]]}, {nice_time(n["found"])}{extra}</li>')
     host = urllib.parse.urlsplit(state.get("site", "")).hostname or "Moodle"
     return (f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-            f'<title>Moodle Watch</title><style>{CSS}</style><main><h1>{f"{len(due)} coming up" if due else "Nothing due"}</h1>'
+            f'<title>Syllabell</title><style>{CSS}</style><main><h1>{f"{len(due)} coming up" if due else "Nothing due"}</h1>'
             f'<p>{e(host)}, checked {nice_time(state.get("checked", now))}</p>'
             f'<div class="cols"><section><h2>Due next</h2>{"<ul>" + "".join(rows) + "</ul>" if rows else "<p>No upcoming dates on Moodle. Your syllabus may still have some.</p>"}</section>'
             f'<section><h2>What&#39;s new</h2>{"<ul>" + "".join(news) + "</ul>" if news else "<p>Nothing new since you set this up.</p>"}</section></div></main></html>')
@@ -360,10 +360,10 @@ def calendar(dates: dict) -> str:
     def stamp(ts):
         return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(ts))
 
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//moodle-watch//{VERSION}//EN", "X-WR-CALNAME:Moodle"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//syllabell//{VERSION}//EN", "X-WR-CALNAME:Moodle"]
     for key, d in sorted(dates.items()):
         uid = hashlib.sha256((d["link"] + key).encode()).hexdigest()[:24]
-        lines += ["BEGIN:VEVENT", f"UID:{uid}@moodle-watch", f"DTSTAMP:{stamp(time.time())}", f"DTSTART:{stamp(d['time'] - 1800)}",
+        lines += ["BEGIN:VEVENT", f"UID:{uid}@syllabell", f"DTSTAMP:{stamp(time.time())}", f"DTSTART:{stamp(d['time'] - 1800)}",
                   f"DTEND:{stamp(d['time'])}", f"SUMMARY:{esc(d['course'] + ': ' + d['title'])}", f"URL:{d['link']}",
                   "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Due tomorrow", "TRIGGER:-P1D", "END:VALARM", "END:VEVENT"]
     return "\r\n".join(map(fold, lines + ["END:VCALENDAR"])) + "\r\n"
@@ -381,7 +381,7 @@ def notify(title: str, body: str) -> None:
                "$n.Icon=[Drawing.SystemIcons]::Information;$n.Visible=$true;"
                "$n.ShowBalloonTip(9000,$env:MW_T,$env:MW_B,'Info');Start-Sleep 10;$n.Dispose()"]
     else:
-        cmd = ["notify-send", "--app-name=Moodle Watch", "--", title, body]
+        cmd = ["notify-send", "--app-name=Syllabell", "--", title, body]
     try:
         subprocess.run(cmd, env=env, capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
@@ -431,7 +431,7 @@ def ask(question: str) -> str:
 
 
 def setup() -> None:
-    print("\nMoodle Watch setup. It takes about two minutes, and it never asks for your password.\n")
+    print("\nSyllabell setup. It takes about two minutes, and it never asks for your password.\n")
     while True:
         try:
             site = clean_site(ask("Your school's Moodle address: "))
@@ -442,7 +442,7 @@ def setup() -> None:
     site = info.get("wwwroot", site).rstrip("/")
     print(f"\nFound {text_of(info.get('sitename', site))}.")
     if not info.get("enablemobilewebservice", 1):
-        raise Problem("This school has turned off app access, so Moodle Watch can't work here.")
+        raise Problem("This school has turned off app access, so Syllabell can't work here.")
     passport = str(secrets.randbelow(10**8))
     keys = f"{site}/user/managetoken.php"
     app = f"{site}/admin/tool/mobile/launch.php?" + urllib.parse.urlencode(
@@ -467,7 +467,7 @@ def setup() -> None:
             print(f"  {e}\n")
         except LookupError as e:
             print(f"  Moodle didn't accept that key ({e}).\n")
-    default = Path.home() / "Moodle Watch"
+    default = Path.home() / "Syllabell"
     folder = Path(ask(f"\nIt works. You have {len(cs)} current courses.\nWhere should files go? [{default}] ") or default).expanduser().absolute()
     write(config_dir() / "config.json", json.dumps({"site": site, "token": token, "folder": str(folder), "download": [".pdf"]}, indent=1), True)
     (config_dir() / "state.json").unlink(missing_ok=True)
@@ -493,15 +493,15 @@ def schedule(action: str) -> None:
 
     if system == "Windows":
         if action == "on":
-            ok, why = run("schtasks", "/Create", "/F", "/SC", "HOURLY", "/TN", "Moodle Watch", "/TR", subprocess.list2cmdline(cmd))
+            ok, why = run("schtasks", "/Create", "/F", "/SC", "HOURLY", "/TN", "Syllabell", "/TR", subprocess.list2cmdline(cmd))
         else:
-            ok, why = run("schtasks", "/Delete", "/F", "/TN", "Moodle Watch")
+            ok, why = run("schtasks", "/Delete", "/F", "/TN", "Syllabell")
     elif system == "Darwin":
         import plistlib
-        plist = Path.home() / "Library/LaunchAgents/io.github.moodle-watch.plist"
+        plist = Path.home() / "Library/LaunchAgents/io.github.syllabell.plist"
         if action == "on":
             plist.parent.mkdir(parents=True, exist_ok=True)
-            plist.write_bytes(plistlib.dumps({"Label": "io.github.moodle-watch", "ProgramArguments": cmd, "StartInterval": 3600, "RunAtLoad": True}))
+            plist.write_bytes(plistlib.dumps({"Label": "io.github.syllabell", "ProgramArguments": cmd, "StartInterval": 3600, "RunAtLoad": True}))
             run("launchctl", "unload", str(plist))
             ok, why = run("launchctl", "load", str(plist))
         else:
@@ -513,14 +513,14 @@ def schedule(action: str) -> None:
             raise Problem("This Linux has no systemd. Add this line with crontab -e instead:\n  0 * * * * " + " ".join(map(repr, cmd)))
         if action == "on":
             line = " ".join('"' + c.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"' for c in cmd)
-            write(units / "moodle-watch.service", f"[Unit]\nDescription=Moodle Watch\n\n[Service]\nType=oneshot\nExecStart={line}\n")
-            write(units / "moodle-watch.timer", "[Unit]\nDescription=Moodle Watch, hourly\n\n[Timer]\nOnCalendar=hourly\n"
+            write(units / "syllabell.service", f"[Unit]\nDescription=Syllabell\n\n[Service]\nType=oneshot\nExecStart={line}\n")
+            write(units / "syllabell.timer", "[Unit]\nDescription=Syllabell, hourly\n\n[Timer]\nOnCalendar=hourly\n"
                   "RandomizedDelaySec=300\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n")
             run("systemctl", "--user", "daemon-reload")
-            ok, why = run("systemctl", "--user", "enable", "--now", "moodle-watch.timer")
+            ok, why = run("systemctl", "--user", "enable", "--now", "syllabell.timer")
         else:
-            ok, why = run("systemctl", "--user", "disable", "--now", "moodle-watch.timer")
-            for unit in ("moodle-watch.service", "moodle-watch.timer"):
+            ok, why = run("systemctl", "--user", "disable", "--now", "syllabell.timer")
+            for unit in ("syllabell.service", "syllabell.timer"):
                 (units / unit).unlink(missing_ok=True)
     if not ok:
         raise Problem(f"Couldn't turn the hourly check {action}: {why}")
@@ -532,7 +532,7 @@ def schedule(action: str) -> None:
 def run_check(quiet: bool = False) -> Path:
     conf = load_json(config_dir() / "config.json", None)
     if not conf:
-        raise Problem("Not set up yet. Run: moodle-watch setup")
+        raise Problem("Not set up yet. Run: syllabell setup")
     path = config_dir() / "state.json"
     state = load_json(path, {})
     first = "seen" not in state
@@ -544,7 +544,7 @@ def run_check(quiet: bool = False) -> Path:
         if quiet and time.time() - state.get("warned", 0) > 86400:  # say it once a day, not every hour
             state["warned"] = time.time()
             write(path, json.dumps(state), True)
-            notify("Moodle Watch needs you", str(e))
+            notify("Syllabell needs you", str(e))
         raise
     out = save_outputs(Path(conf["folder"]), state)
     write(path, json.dumps(state), True)
@@ -572,7 +572,7 @@ def demo() -> Path:
                  n("MATH 210", "announcement", "Room change for Thursday", 3, text="Thursday's class is in Room 204 this week."),
                  n("MATH 210", "date", "Problem set 6", 5, when=day(3), was=day(2)),
                  n("CS 101", "assign", "Lab 4: Linked lists", 26)]}
-    return save_outputs(Path(tempfile.mkdtemp(prefix="moodle-watch-demo-")), state)
+    return save_outputs(Path(tempfile.mkdtemp(prefix="syllabell-demo-")), state)
 
 
 def show(path: Path) -> None:
@@ -581,7 +581,7 @@ def show(path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="moodle-watch", description="Tells you what is new on your school's Moodle.")
+    ap = argparse.ArgumentParser(prog="syllabell", description="Tells you what is new on your school's Moodle.")
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd", metavar="command")
     sub.add_parser("setup", help="connect to your school (do this first)")
@@ -604,7 +604,7 @@ def main(argv: list[str] | None = None) -> int:
             conf = load_json(config_dir() / "config.json", None)
             out = Path(conf["folder"]) / "moodle.html" if conf else None
             if not out or not out.exists():
-                raise Problem("Nothing to open yet. Run: moodle-watch")
+                raise Problem("Nothing to open yet. Run: syllabell")
             show(out)
         elif a.cmd == "schedule":
             schedule(a.action)
