@@ -40,7 +40,7 @@ const removed = await home(`(() => { const g = Object.keys(state.seen).find(k =>
 adb("shell input keyevent HOME"); await sleep(3000);
 const jobs = adb(`shell dumpsys jobscheduler ${PKG}`).toString(); assert.match(jobs, /PERIODIC: interval=\+6h/); console.log("job: every 6 h");
 console.log(adb(`shell cmd jobscheduler run -f ${PKG} 6`).toString().trim());
-const note = () => adb("shell dumpsys notification --noredact").toString().split("NotificationRecord(").filter(x => x.includes(PKG)).join("\n");
+const note = () => adb("shell dumpsys notification --noredact").toString().split("NotificationRecord(").filter(x => /^0x\w+: pkg=(\S+)/.exec(x)?.[1] === PKG).join("\n");
 const said = await until("the news notification", async () => note().match(/android\.title=String \((.+)\)/)?.[1], 90);
 console.log("background check, with", removed, "forgotten, said:", said);
 adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("5-notification"); adb("shell cmd statusbar collapse");
