@@ -48,6 +48,26 @@ adb("shell input keyevent HOME"); await sleep(3000); adb(`shell cmd jobscheduler
 await until("the sign-in notification", async () => note().includes("Sign in to keep checking"), 90); console.log("signed out: asked to sign in");
 adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("6b-signed-out"); adb("shell cmd statusbar collapse");
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
+// Reminders: two made-up deadlines that cross the one-day and three-hour marks in 45 seconds.
+adb("shell cmd notification cancel_all || true");
+const at = Math.floor(Date.now() / 1000) + 45;
+await home(`state.due = [{ id: 1, title: "Reminder test A", course: "TEST1", when: ${at + 86400}, url: state.root }, { id: 2, title: "Reminder test B", course: "TEST2", when: ${at + 10800}, url: state.root }]; save(); draw()`);
+await sleep(1500); shot("8-deadlines"); assert.ok(!note().includes("Reminder test"), "a reminder came too early");
+adb("shell input keyevent HOME");
+for (const [title, text] of [["Reminder test A", "Due tomorrow, TEST1"], ["Reminder test B", "Due in 3 hours, TEST2"]]) {
+  await until(`"${text}"`, async () => note().includes(title) && note().includes(text), 150); console.log("reminder:", title, "|", text, "|", Math.round(Date.now() / 1000 - at), "s after its time");
+}
+adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("9-reminders"); adb("shell cmd statusbar collapse");
+const alarms = () => (adb("shell dumpsys alarm").toString().match(new RegExp(`tag=\\*walarm\\*:${PKG}/\\.Reminders`, "g")) ?? []).length;
+adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
 await home(`settings = true; draw()`); await sleep(800); shot("7-settings");
 await home(`forget()`); await sleep(2000); assert.equal(await home(`phone.load()`), "{}"); assert.equal(await home(`phone.sweeping()`), false);
-console.log("forget: everything gone\nall good"); process.exit(0);
+console.log("forget: everything gone");
+
+// A restart wipes a phone's alarms. They have to come back without opening the app.
+await home(`state = { root: "${SITE}", name: "T", checked: 1, seen: {}, due: [{ id: 3, title: "Later", course: "T", when: ${Math.floor(Date.now() / 1000) + 9 * 86400}, url: "${SITE}" }] }; save()`); await sleep(1500);
+const before = alarms(); adb("shell input keyevent HOME"); await sleep(1500);
+adb("reboot"); await sleep(8000); adb("wait-for-device");
+await until("the phone to restart", async () => adb("shell getprop sys.boot_completed").toString().trim() === "1", 150);
+await until("the reminders to come back", async () => before > 0 && alarms() >= before, 90); console.log("after a restart:", alarms(), "alarm lines, same as before");
+console.log("all good"); process.exit(0);
