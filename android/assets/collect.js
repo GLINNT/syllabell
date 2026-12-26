@@ -1,0 +1,44 @@
+// Runs inside the school's Moodle page, as you, and only reads. It asks the same questions
+// Moodle's own dashboard asks and leaves the answer in syllabellResult for the app.
+"use strict";
+(async () => {
+  if (globalThis.syllabellBusy) return;
+  globalThis.syllabellBusy = true;
+  globalThis.syllabellResult = "";
+  const config = readConfig([...document.scripts].map(s => s.text).join("\n"));
+  if (!config || new URL(config.root).origin !== location.origin) { globalThis.syllabellResult = "signedOut"; return; }
+
+  async function ask(method, args) {
+    const r = await fetch(`${config.root}/lib/ajax/service.php?sesskey=${config.key}&info=${method}`, {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify([{ index: 0, methodname: method, args }]) });
+    let data;
+    try { data = await r.json(); } catch { throw new Error("The school's site didn't answer. Try again later."); }
+    const first = Array.isArray(data) ? data[0] : data;
+    if (first?.error) {
+      const code = first.exception?.errorcode ?? first.errorcode ?? "";
+      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code) });
+    }
+    return first.data;
+  }
+
+  const groups = {}, missed = [];
+  try {
+    const list = await ask("core_course_get_enrolled_courses_by_timeline_classification",
+      { offset: 0, limit: 0, classification: "inprogress", sort: "fullname" });
+    for (const c of list.courses.slice(0, 40)) {
+      const course = { id: c.id, name: plain(c.shortname || c.fullname) };
+      try { groups[`c${c.id}`] = courseItems(course, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root); }
+      catch (e) { if (e.signedOut) throw e; missed.push(course.name); }
+    }
+    let due;
+    try {
+      const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: Math.floor(Date.now() / 1000) });
+      due = r.events.map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: plain(e.course?.shortname),
+        when: e.timesort, url: ownLink(e.url, config.root) }));
+    } catch (e) { if (e.signedOut) throw e; missed.push("due dates"); }
+    globalThis.syllabellResult = JSON.stringify({ root: config.root, groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" });
+  } catch (e) {
+    globalThis.syllabellResult = e.signedOut ? "signedOut" : JSON.stringify({ error: e.message });
+  }
+})();

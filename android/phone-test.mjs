@@ -1,0 +1,51 @@
+import { execSync } from "node:child_process"; import fs from "node:fs"; import assert from "node:assert";
+const SITE = "https://school.moodledemo.net", PKG = "io.github.glinnt.syllabell";
+const sleep = ms => new Promise(r => setTimeout(r, ms)), adb = c => execSync("adb " + c, { maxBuffer: 5e7 });
+const shot = n => fs.writeFileSync(`shots/${n}.png`, adb("exec-out screencap -p"));
+const pages = async () => (await fetch("http://127.0.0.1:9222/json/list")).json();
+async function run(match, expression) {
+  const page = (await pages()).find(p => match(p.url)); if (!page) return undefined;
+  const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+  const got = new Promise(r => { ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) r(m); }; });
+  ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } }));
+  const m = await got; ws.close();
+  if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 400));
+  return m.result?.result?.value;
+}
+const home = x => run(u => u.startsWith("file:"), x), school = x => run(u => u.startsWith(SITE), x);
+async function until(what, fn, seconds = 60) { for (let i = 0; i < seconds; i++) { const v = await fn().catch(() => 0); if (v) return v; await sleep(1000); } shot("failed"); throw new Error("Gave up waiting for " + what); }
+
+console.log("web view:", (await (await fetch("http://127.0.0.1:9222/json/version")).json())["User-Agent"]);
+shot("1-pick");
+await home(`choose("Practice school", "${SITE}")`); await sleep(500); shot("2-welcome");
+await home(`document.querySelector(".key").click()`);
+await until("the sign-in page", () => school(`!!document.querySelector("#username")`)); await sleep(1500); shot("3-signin");
+assert.equal(await school(`typeof phone`), "undefined", "the school's page must not reach the app");
+await school(`document.querySelector("#username").value="student";document.querySelector("#password").value="moodle26";document.querySelector("#loginbtn").click()`);
+await until("the first check", () => home(`!!state.checked`), 90); await sleep(1500); shot("4-first-check");
+const seen = await home(`JSON.stringify({ problem: state.problem, courses: Object.keys(state.seen).length, items: Object.values(state.seen).flat().length, due: state.due.length })`);
+console.log("first check:", seen); assert.ok(JSON.parse(seen).items > 5);
+adb(`shell pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); await sleep(500);
+adb("shell input keyevent BACK"); await sleep(1000); adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
+
+// Forget one item, close the app, and let the background check find it again.
+const removed = await home(`(() => { const g = Object.keys(state.seen).find(k => k[0] === "c" && state.seen[k].length > 1); const id = state.seen[g].pop(); save(); phone.sweep(true); return id; })()`);
+adb("shell input keyevent HOME"); await sleep(3000);
+const jobs = adb(`shell dumpsys jobscheduler ${PKG}`).toString(); assert.match(jobs, /PERIODIC: interval=\+6h/); console.log("job: every 6 h");
+console.log(adb(`shell cmd jobscheduler run -f ${PKG} 6`).toString().trim());
+const note = () => adb("shell dumpsys notification --noredact").toString().split("NotificationRecord(").filter(x => x.includes(PKG)).join("\n");
+const said = await until("the news notification", async () => note().match(/android\.title=String \((.+)\)/)?.[1], 90);
+console.log("background check, with", removed, "forgotten, said:", said);
+adb("shell cmd statusbar expand-notifications"); await sleep(1500); shot("5-notification"); adb("shell cmd statusbar collapse");
+adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(3000); shot("6-news");
+assert.equal(await home(`state.news.length`), 1);
+
+// Signed out: ask once, not twice.
+await home(`phone.sweep(true)`); 
+await run(u => u.startsWith(SITE), `document.querySelector('a[href*="logout.php"]')?.href`).then(h => h && run(u => u.startsWith(SITE), `location.href=${JSON.stringify(h)}`)); await sleep(6000);
+adb("shell input keyevent HOME"); await sleep(3000); adb(`shell cmd jobscheduler run -f ${PKG} 6`);
+await until("the sign-in notification", async () => note().includes("Sign in to keep checking"), 90); console.log("signed out: asked to sign in");
+adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
+await home(`settings = true; draw()`); await sleep(800); shot("7-settings");
+await home(`forget()`); await sleep(2000); assert.equal(await home(`phone.load()`), "{}"); assert.equal(await home(`phone.sweeping()`), false);
+console.log("forget: everything gone\nall good"); process.exit(0);

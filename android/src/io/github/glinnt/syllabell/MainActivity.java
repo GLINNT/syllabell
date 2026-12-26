@@ -1,0 +1,209 @@
+package io.github.glinnt.syllabell;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebStorage;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Two web views. "home" shows our own page and can talk to the app. "school" is a plain
+ * browser for the school's site: you sign in there, on the school's own page. The app has no
+ * way in for that site, never reads the password box, and does not hide what it is.
+ */
+public class MainActivity extends Activity {
+    static boolean open; // the background check stays out of the way while this is true
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private WebView home, school;
+    private LinearLayout panel;
+    private TextView address;
+    private SharedPreferences saved;
+    private String root = "";
+    private boolean wantCheck, browsing;
+    private int round; // a new number makes older timers stop
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        saved = getSharedPreferences("syllabell", MODE_PRIVATE);
+        boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        WebView.setWebContentsDebuggingEnabled(debug);
+
+        home = new WebView(this);
+        home.getSettings().setJavaScriptEnabled(true);
+        home.addJavascriptInterface(new Bridge(), "phone");
+        home.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+        });
+
+        school = new WebView(this);
+        school.getSettings().setJavaScriptEnabled(true);
+        school.getSettings().setDomStorageEnabled(true);
+        school.getSettings().setAllowFileAccess(false);
+        school.getSettings().setAllowContentAccess(false);
+        school.getSettings().setBuiltInZoomControls(true);
+        school.getSettings().setDisplayZoomControls(false);
+        school.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !"https".equals(r.getUrl().getScheme());
+            }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { showAddress(url); }
+            @Override public void onPageFinished(WebView v, String url) {
+                showAddress(url);
+                if (wantCheck && Reader.sameSite(url, root)) read(round);
+            }
+        });
+
+        Button back = new Button(this);
+        back.setText("Done");
+        back.setOnClickListener(v -> closeSchool());
+        address = new TextView(this);
+        address.setSingleLine(true);
+        address.setTextColor(Color.BLACK);
+        address.setPadding(24, 0, 24, 0);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.addView(back);
+        bar.addView(address, new LinearLayout.LayoutParams(0, -2, 1));
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Color.WHITE);
+        panel.addView(bar);
+        panel.addView(school, new LinearLayout.LayoutParams(-1, 0, 1));
+        panel.setVisibility(View.INVISIBLE);
+
+        FrameLayout all = new FrameLayout(this);
+        all.setBackgroundColor(Color.rgb(11, 90, 58)); // behind the clock and the bottom bar
+        all.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        all.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        if (Build.VERSION.SDK_INT >= 30) all.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(all);
+        home.loadUrl("file:///android_asset/home.html");
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        open = true;
+        home.evaluateJavascript("if (globalThis.reload) reload()", null); // a background check may have saved news
+    }
+
+    @Override protected void onStop() { super.onStop(); open = false; }
+
+    private void showAddress(String url) {
+        String host = Uri.parse(url).getHost();
+        address.setText(host == null ? "" : host);
+    }
+
+    private void closeSchool() {
+        browsing = false;
+        panel.setVisibility(View.INVISIBLE);
+        if (wantCheck) tell("problem", "Sign in to finish.");
+        wantCheck = false;
+        round++;
+    }
+
+    @Override public void onBackPressed() {
+        if (panel.getVisibility() != View.VISIBLE) super.onBackPressed();
+        else if (school.canGoBack()) school.goBack();
+        else closeSchool();
+    }
+
+    private void tell(String kind, String text) {
+        home.evaluateJavascript("fromPhone(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(text) + ")", null);
+    }
+
+    private void read(int mine) {
+        Reader.read(school, root, () -> mine == round && wantCheck, answer -> {
+            if (Reader.SIGNED_OUT.equals(answer)) { if (!browsing) needSignIn(); return; }
+            wantCheck = false; round++;
+            if (answer == null) { tell("problem", "The school's site took too long. Try again."); return; }
+            if (browsing) { browsing = false; panel.setVisibility(View.INVISIBLE); }
+            CookieManager.getInstance().flush();
+            saved.edit().remove("askedSignIn").apply();
+            home.evaluateJavascript("fromSchool(" + answer + ")", null);
+        });
+    }
+
+    private void needSignIn() {
+        wantCheck = false; round++;
+        tell("signin", "");
+    }
+
+    /** Only our own page can call these. */
+    private class Bridge {
+        @JavascriptInterface public String load() { return saved.getString("state", "{}"); }
+
+        @JavascriptInterface public void save(String state) {
+            saved.edit().putString("state", state).apply();
+            Reminders.plan(MainActivity.this, state);
+        }
+
+        @JavascriptInterface public boolean sweeping() { return saved.getBoolean("sweep", false); }
+
+        @JavascriptInterface public void sweep(boolean on) {
+            saved.edit().putBoolean("sweep", on).apply();
+            Sweep.schedule(MainActivity.this, on);
+        }
+
+        /** show = false checks quietly behind our page; if a sign-in is needed, it asks first. */
+        @JavascriptInterface public void check(String site, boolean show) {
+            ui.post(() -> {
+                if (!Reader.sameSite(site, site)) return;
+                root = site; wantCheck = true; browsing = show;
+                int mine = ++round;
+                panel.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+                school.loadUrl(site + "/my/");
+                if (!show) ui.postDelayed(() -> { if (mine == round && wantCheck) needSignIn(); }, Reader.GIVE_UP);
+            });
+        }
+
+        @JavascriptInterface public void open(String url) {
+            ui.post(() -> {
+                if (!Reader.sameSite(url, root)) return;
+                wantCheck = false; round++; browsing = true;
+                panel.setVisibility(View.VISIBLE);
+                school.loadUrl(url);
+            });
+        }
+
+        @JavascriptInterface public void site(String site) { ui.post(() -> root = site); }
+
+        @JavascriptInterface public void allowNotifications() {
+            if (Build.VERSION.SDK_INT >= 33) ui.post(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1));
+        }
+
+        @JavascriptInterface public void forget() {
+            ui.post(() -> {
+                wantCheck = false; round++; root = "";
+                saved.edit().clear().apply();
+                Reminders.plan(MainActivity.this, "{}");
+                Sweep.schedule(MainActivity.this, false);
+                CookieManager.getInstance().removeAllCookies(null);
+                WebStorage.getInstance().deleteAllData();
+                school.clearCache(true);
+                school.clearHistory();
+                school.loadUrl("about:blank");
+            });
+        }
+    }
+}
