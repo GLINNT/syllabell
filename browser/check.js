@@ -6,7 +6,8 @@ if (!globalThis.syllabellReady) {
   globalThis.syllabellReady = true;
   const api = globalThis.browser ?? globalThis.chrome;
   const WAIT = 15 * 60;
-  const config = readConfig([...document.scripts].map(s => s.text).join("\n"));
+  const text = [...document.scripts].map(s => s.text).join("\n");
+  const config = readConfig(text), guest = visitor(text, [...document.links].map(a => a.href));
 
   async function ask(method, args) {
     const r = await fetch(`${config.root}/lib/ajax/service.php?sesskey=${config.key}&info=${method}`, {
@@ -57,6 +58,7 @@ if (!globalThis.syllabellReady) {
     const old = (await api.storage.local.get(slot))[slot] ?? {};
     if (!force && now - (old.checked ?? 0) < WAIT) return;
     try {
+      if (guest) throw Object.assign(new Error("Not signed in."), { signedOut: true });
       const { state, fresh } = update(old, await collect(now), now);
       await api.storage.local.set({ [slot]: state });
       if (fresh.length) await api.runtime.sendMessage({ type: "news", root: config.root, items: fresh });
