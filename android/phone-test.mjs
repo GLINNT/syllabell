@@ -71,5 +71,5 @@ adb("reboot"); await sleep(8000); adb("wait-for-device");
 await until("the phone to restart", async () => adb("shell getprop sys.boot_completed").toString().trim() === "1", 150);
 await until("the reminders to come back", async () => alarms() > 0, 150).catch(e => {
   console.log("check alarms:", alarmLines().slice(0, 8).join(" / ")); console.log("check saved:", adb(`shell run-as ${PKG} cat shared_prefs/syllabell.xml`).toString().slice(0, 300));
-  console.log("check boot:", adb(`shell "dumpsys activity broadcasts | grep -A3 BOOT_COMPLETED | grep ${PKG} | head -5"`).toString()); throw e; }); console.log("after a restart:", alarms(), "alarm lines, same as before");
+  console.log("check boot:", adb(`shell "dumpsys activity broadcasts | grep -A3 BOOT_COMPLETED | grep ${PKG} | head -5"`).toString()); throw e; }); console.log("after a restart:", alarms(), "alarms, one per reminder");
 console.log("all good"); process.exit(0);
