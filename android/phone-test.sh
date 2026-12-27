@@ -18,5 +18,5 @@ adb install -r out/syllabell-test.apk
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 8
 PID=$(adb shell pidof $P); adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
 node phone-test.mjs; OK=$?
-adb logcat -d -s AndroidRuntime:E chromium:I | grep -v variations_seed | tail -12
+adb logcat -d -s AndroidRuntime:E Syllabell:W chromium:I | grep -v variations_seed | tail -12
 exit $OK

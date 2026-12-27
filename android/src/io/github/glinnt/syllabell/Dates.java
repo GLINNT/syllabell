@@ -63,8 +63,8 @@ final class Dates {
                 JSONObject old = made.optJSONObject(key);
                 if (old != null) {
                     if (old.getLong("when") == when) continue; // if you deleted it, it stays deleted
-                    c.getContentResolver().update(ContentUris.withAppendedId(Events.CONTENT_URI, old.getLong("event")), v,
-                        Events.DESCRIPTION + " LIKE ?", new String[]{MARK + "%"});
+                    Uri event = ContentUris.withAppendedId(Events.CONTENT_URI, old.getLong("event"));
+                    if (ours(c.getContentResolver(), event)) c.getContentResolver().update(event, v, null, null);
                     made.put(key, old.put("when", when));
                     continue;
                 }
@@ -79,7 +79,16 @@ final class Dates {
                 made.put(key, new JSONObject().put("event", event).put("when", when));
             }
             saved.edit().putString("made", made.toString()).apply();
-        } catch (JSONException | RuntimeException e) { /* the calendar is an extra: never break a check over it */ }
+        } catch (JSONException | RuntimeException e) { // the calendar is an extra: never break a check over it
+            android.util.Log.w("Syllabell", "calendar", e);
+        }
+    }
+
+    /** Still there, and made by us. Android wants this asked separately from the change itself. */
+    private static boolean ours(ContentResolver r, Uri event) {
+        try (Cursor q = r.query(event, new String[]{Events.DESCRIPTION, Events.DELETED}, null, null, null)) {
+            return q != null && q.moveToFirst() && q.getInt(1) == 0 && q.getString(0) != null && q.getString(0).startsWith(MARK);
+        }
     }
 
     /** One we made earlier, say before "forget everything". */
