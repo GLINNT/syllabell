@@ -19,36 +19,39 @@ if (!globalThis.syllabellReady) {
     const first = Array.isArray(data) ? data[0] : data;
     if (first?.error) {
       const code = first.exception?.errorcode ?? first.errorcode ?? "";
-      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code) });
+      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code),
+        closed: code === "requireloginerror" }); // on a single course this means "you can't open this one", not "signed out"
     }
     return first.data;
   }
 
   async function collect(now) {
-    const groups = {}, missed = [];
+    const groups = {}, missed = [], closed = [];
     const list = await ask("core_course_get_enrolled_courses_by_timeline_classification",
       { offset: 0, limit: 0, classification: "inprogress", sort: "fullname" });
-    for (const c of list.courses.slice(0, 40)) {
-      const course = { id: c.id, name: plain(c.shortname || c.fullname) };
+    const over = list.courses.filter(c => whenIs(c.shortname, c.startdate, now, "now") === "past"), on = list.courses.filter(c => !over.includes(c));
+    for (const c of on.slice(0, 40)) {
+      const course = { id: c.id, name: courseName(c.shortname || c.fullname) };
       try {
         const state = JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id }));
         groups[`c${c.id}`] = courseItems(course, state, config.root);
       } catch (e) {
-        if (e.signedOut) throw e;
-        missed.push(course.name);
+        if (e.signedOut && !e.closed) throw e;
+        (e.closed ? closed : missed).push(course.name);
       }
     }
+    if (closed.length && closed.length === on.length) missed.push("any current courses"); // one or two closed ones are normal
     let due;
     try {
       const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now });
-      due = r.events.map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: plain(e.course?.shortname),
+      due = r.events.filter(e => !over.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
-    } catch (e) { if (e.signedOut) throw e; missed.push("due dates"); }
+    } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
     try {
       const r = await ask("message_popup_get_popup_notifications", { useridto: 0, newestfirst: true, limit: 20, offset: 0 });
       groups.messages = r.notifications.map(n => ({ id: `n${n.id}`, title: plain(n.subject), kind: "message", course: "",
         url: ownLink(n.contexturl || config.root, config.root) }));
-    } catch (e) { if (e.signedOut) throw e; } // some schools turn this off
+    } catch (e) { if (e.signedOut && !e.closed) throw e; } // some schools turn this off
     return { groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
   }
 

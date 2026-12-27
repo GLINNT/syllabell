@@ -37,5 +37,33 @@ test("reminds once per date", () => {
 test("a guest or signed-out page is a visitor, a signed-in one isn't", () => {
   const { visitor } = require("../browser/core.js"), out = ["https://m.test/login/logout.php?sesskey=a"], login = ["https://m.test/login/index.php"];
   assert.equal(visitor('"userId":1,', login), true); assert.equal(visitor('"userId":0,', []), true); assert.equal(visitor("", login), true);
-  assert.equal(visitor('"userId":56,', out), false); assert.equal(visitor("", out), false); assert.equal(visitor("", []), false);
+  assert.equal(visitor('"userId":56,', out), false); assert.equal(visitor('"userId":56,', login), false); assert.equal(visitor("", out), false); assert.equal(visitor("", []), false);
+});
+
+test("York's long course codes become short names, others stay as they are", () => {
+  const { courseName } = require("../browser/core.js");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_LECT_01"), "EECS 2001 lecture 1");
+  assert.equal(courseName("2026_LE_EECS_F_2021__4_A_EN_A_LAB_01"), "EECS 2021 lab 1");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_TUTR_01"), "EECS 2001 tutorial 1");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_BC_MERGED_EN_A_LECT_01"), "EECS 2001 lecture 1");
+  assert.equal(courseName("BIO &amp; me"), "BIO & me"); assert.equal(courseName(undefined), "");
+});
+
+test("York's terms: over, on now, or coming up", () => {
+  const { whenIs } = require("../browser/core.js"), at = d => Date.parse(d) / 1000, c = (y, t) => `${y}_LE_EECS_${t}_2031__3_A_EN_A_LECT_01`;
+  const is = (code, day, start = 0) => whenIs(code, start, at(day), "other");
+  assert.equal(is(c(2026, "F"), "2026-12-26"), "now"); assert.equal(is(c(2026, "F"), "2027-01-05"), "past");
+  assert.equal(is(c(2026, "W"), "2026-11-20"), "soon"); assert.equal(is(c(2026, "W"), "2026-12-26"), "now"); assert.equal(is(c(2026, "W"), "2027-05-10"), "past");
+  assert.equal(is(c(2025, "W"), "2026-12-26"), "past"); assert.equal(is(c(2025, "F"), "2026-12-26"), "past");
+  assert.equal(is(c(2027, "W"), "2026-12-26", at("2027-01-04")), "now"); // if York names winter by its own year
+  assert.equal(is(c(2026, "Y"), "2027-02-01"), "now"); assert.equal(is(c(2026, "S1"), "2026-12-26"), "past"); assert.equal(is("BIO 101", "2026-12-26"), "other");
+});
+
+test("what a file covers comes from its own headings", () => {
+  const { outline } = require("../browser/core.js"), slide = (h, ...l) => ["EECS 2021 slides", h, ...l].join("\n");
+  const o = outline([slide("Memory Hierarchy", "fast and small"), slide("Cache Memory", "a"), slide("Cache Memory (cont'd)", "b"), slide("Contents"), slide("int x = 5;"), slide("• Virtual Memory", "The quiz on Oct 22 is worth 10%")].join("\n\u0001"));
+  assert.deepEqual([...o.topics], ["Memory Hierarchy", "Cache Memory", "Virtual Memory"]); assert.deepEqual([...o.watch], ["The quiz on Oct 22 is worth 10%"]);
+  const doc = outline(`1. Course Description\n${"words and more words here. ".repeat(20)}\n2.1 Grading Scheme\nlower case line\nContents ........ 4`);
+  assert.deepEqual([...doc.topics], ["Course Description", "Grading Scheme"]);
+  assert.deepEqual([...outline("just a note").topics], []);
 });
