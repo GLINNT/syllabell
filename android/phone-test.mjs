@@ -74,10 +74,20 @@ for (const f of files) {
 }
 await sleep(800); shot("6d-course"); assert.ok(readOne, "no file could be read"); await home(`inside = ""; draw()`);
 
+// A site that never answers must not look like a sign-out either. Holds every request until the connection is closed.
+async function hang() {
+  const page = (await pages()).find(p => p.url.startsWith(SITE)), ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+  let held = 0; const on = new Promise(r => { ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) r(); if (m.method === "Fetch.requestPaused") held++; }; });
+  ws.send(JSON.stringify({ id: 1, method: "Fetch.enable", params: {} })); await on; return { held: () => held, stop: () => ws.close() };
+}
+const stuck = await hang(); await home(`check(false)`); await until("the site took too long message", () => home(`!busy && (signIn || /in time/.test(notice))`), 70);
+assert.ok(stuck.held() > 0, "nothing was held back"); assert.equal(await home(`signIn`), false, "a site that hangs was taken for a sign-out"); stuck.stop(); await sleep(1500);
+await home(`check(false)`); await until("a check after the hang", () => home(`!busy && !notice && !signIn`), 90); console.log("site hangs: check said so, no false sign-out, and recovered");
+
 // No internet must not look like a sign-out, in the app or in the background.
 const kept = await home(`JSON.stringify([state.checked, state.due.length])`);
 adb("shell cmd connectivity airplane-mode enable"); await sleep(4000);
-await home(`check(false)`); await until("the no internet message", () => home(`/reach your school/.test(notice)`), 60);
+await home(`check(false)`); await until("the no internet message", () => home(`/reach your school/.test(notice)`), 90);
 assert.equal(await home(`signIn`), false); assert.equal(await home(`JSON.stringify([state.checked, state.due.length])`), kept); await sleep(800); shot("6a-offline");
 adb("shell input keyevent HOME"); await sleep(3000); adb(`shell cmd jobscheduler run -f ${PKG} 6`); await sleep(12000);
 assert.ok(!note().includes("Sign in to keep checking"), "no internet was taken for a sign-out");

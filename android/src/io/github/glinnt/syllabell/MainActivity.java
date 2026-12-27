@@ -187,6 +187,13 @@ public class MainActivity extends Activity {
         school.evaluateJavascript("globalThis.syllabellWhy || ''", why -> address.setText("Not signed in yet: " + why.replace("\"", "")));
     }
 
+    /** A quiet check got no answer in time. Only a page on another site means the school wants a sign-in; a slow or dead connection doesn't. */
+    private void gaveUp() {
+        String at = school.getUrl();
+        if (at != null && at.startsWith("https") && !Reader.sameSite(at, root)) needSignIn();
+        else stopWith("Couldn't reach your school's site in time. Check your internet and try again.");
+    }
+
     /** Something went wrong that isn't a sign-out: keep what's saved and say what happened. */
     private void stopWith(String why) {
         wantCheck = browsing = false; round++;
@@ -286,7 +293,7 @@ public class MainActivity extends Activity {
                 int mine = ++round;
                 panel.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
                 school.loadUrl(site + "/my/");
-                if (!show) ui.postDelayed(() -> { if (mine == round && wantCheck) needSignIn(); }, Reader.GIVE_UP);
+                if (!show) ui.postDelayed(() -> { if (mine == round && wantCheck) gaveUp(); }, Reader.GIVE_UP);
             });
         }
 
