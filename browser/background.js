@@ -24,9 +24,11 @@ async function remind() {
     const soon = reminders(state, now);
     if (!soon.length) continue;
     for (const d of soon) await notify(`${d.url}#due${d.id}`, `Due ${new Date(dueShown(d.when) * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`, `${d.title}\n${d.course}`);
-    const live = (state.due ?? []).map(d => `${d.id}@${d.when}`);
-    const told = [...(state.told ?? []), ...soon.map(d => `${d.id}@${d.when}`)].filter(t => live.includes(t));
-    await api.storage.local.set({ [slot]: { ...state, told } });
+    const latest = (await api.storage.local.get(slot))[slot]; // a check may have finished, or been forgotten, meanwhile
+    if (!latest) continue;
+    const live = (latest.due ?? []).map(d => `${d.id}@${d.when}`);
+    const told = [...(latest.told ?? []), ...soon.map(d => `${d.id}@${d.when}`)].filter(t => live.includes(t));
+    await api.storage.local.set({ [slot]: { ...latest, told } });
   }
 }
 

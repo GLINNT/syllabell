@@ -32,3 +32,41 @@ test("a real sign-out still asks you to sign in, and keeps what it had", async (
   const s = await run(moodle({ list: no("servicerequireslogin") }), { "site:https://moodle.test": { checked: 5, due: [{ id: 3 }], seen: {} } });
   assert.match(s.problem, /Sign in/); assert.equal(s.checked, 5); assert.equal(s.due.length, 1);
 });
+
+// Things that happen while a check is still waiting for Moodle.
+async function during(saved, act) {
+  const slot = "site:https://moodle.test", store = { ...saved };
+  const local = { get: async k => k === null ? { ...store } : { [k]: store[k] }, set: async o => { Object.assign(store, JSON.parse(JSON.stringify(o))); }, remove: async ks => { for (const k of [ks].flat()) delete store[k]; } };
+  const answer = moodle(); let acted;
+  const c = vm.createContext({ document: { scripts: [{ text: PAGE }], links: [{ href: "https://moodle.test/login/logout.php?sesskey=abc" }] }, location: { origin: "https://moodle.test" }, URL, Date, JSON,
+    navigator: { locks: { request: (_, f) => f() } }, browser: { storage: { local }, runtime: { sendMessage: async () => {}, onMessage: { addListener() {} } } },
+    fetch: async (_, o) => { await (acted ??= act(local, slot)); const [{ methodname, args }] = JSON.parse(o.body); return { json: async () => [answer(methodname, args)] }; } });
+  vm.runInContext(read("core.js") + "\n" + read("check.js"), c);
+  await new Promise(r => setTimeout(r, 60));
+  return store[slot];
+}
+// The popup's own button, so the test follows whatever it really does.
+async function pressForget(local, slot) {
+  const src = read("popup.js"), made = [];
+  const c = vm.createContext({ Date, Object, Promise, setTimeout: () => {}, document: { getElementById: () => ({ replaceChildren() {} }), createElement: () => { const e = { append() {}, style: {} }; made.push(e); return e; } }, URL,
+    browser: { storage: { local }, permissions: { getAll: async () => ({ origins: [] }), contains: async () => false }, tabs: { query: async () => [{}] } } });
+  vm.runInContext(src + "\nglobalThis.press = s => forget(s).onclick();", c);
+  await c.press([slot]);
+}
+test("Stop and forget during a check stays forgotten", async () => {
+  assert.equal(await during({ "site:https://moodle.test": { checked: 5, seen: {} } }, pressForget), undefined);
+});
+test("Stop and forget during the very first check stays forgotten", async () => assert.equal(await during({}, pressForget), undefined));
+test("checking again after forgetting works", async () => {
+  const store = {}; await pressForget({ get: async () => ({}), set: async o => Object.assign(store, o), remove: async () => {} }, "site:https://moodle.test");
+  for (const k in store) store[k] -= 1000; // a second ago
+  assert.ok((await run(moodle(), store)).checked);
+});
+test("a reminder doesn't undo a check that finished meanwhile", async () => {
+  const slot = "site:https://moodle.test", when = Math.floor(Date.now() / 1000) + 3600, due = [{ id: 1, when, title: "Lab 1", course: "", url: "https://moodle.test/x" }], store = { [slot]: { due, news: [] } };
+  const on = { addListener() {} }; let ring;
+  const c = vm.createContext({ Date, Object, Math, importScripts() {}, browser: { storage: { local: { get: async k => JSON.parse(JSON.stringify(k === null ? store : { [k]: store[k] })), set: async o => { Object.assign(store, JSON.parse(JSON.stringify(o))); } } },
+    notifications: { create: async () => { store[slot] = { due, news: [{ id: 9 }] }; }, onClicked: on }, permissions: { onAdded: on, onRemoved: on }, runtime: { onInstalled: on, onStartup: on, onMessage: on }, alarms: { onAlarm: { addListener: f => { ring = f; } } } } });
+  vm.runInContext(read("core.js") + "\n" + read("background.js"), c); await ring();
+  assert.equal(store[slot].news.length, 1); assert.deepEqual(store[slot].told, [`1@${when}`]);
+});

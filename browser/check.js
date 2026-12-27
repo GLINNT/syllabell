@@ -57,16 +57,21 @@ if (!globalThis.syllabellReady) {
 
   // One check at a time, even with several Moodle tabs open.
   const check = force => navigator.locks.request("syllabell", async () => {
-    const now = Math.floor(Date.now() / 1000), slot = `site:${config.root}`;
+    const began = Date.now(), now = Math.floor(began / 1000), slot = `site:${config.root}`;
+    // "Stop and forget" pressed during a check wins over that check.
+    const keep = async state => {
+      if (((await api.storage.local.get("forgot")).forgot ?? 0) >= began) return false;
+      await api.storage.local.set({ [slot]: state });
+      return true;
+    };
     const old = (await api.storage.local.get(slot))[slot] ?? {};
     if (!force && now - (old.checked ?? 0) < WAIT) return;
     try {
       if (guest) throw Object.assign(new Error("Not signed in."), { signedOut: true });
       const { state, fresh } = update(old, await collect(now), now);
-      await api.storage.local.set({ [slot]: state });
-      if (fresh.length) await api.runtime.sendMessage({ type: "news", root: config.root, items: fresh });
+      if (await keep(state) && fresh.length) await api.runtime.sendMessage({ type: "news", root: config.root, items: fresh });
     } catch (e) {
-      await api.storage.local.set({ [slot]: { ...old, problem: e.signedOut ? "Sign in to Moodle, then check again." : e.message } });
+      await keep({ ...old, problem: e.signedOut ? "Sign in to Moodle, then check again." : e.message });
     }
   });
 
