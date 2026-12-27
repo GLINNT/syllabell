@@ -28,6 +28,11 @@ test("says when you're signed out", async () => {
   const no = { error: true, exception: { errorcode: "servicerequireslogin", message: "x" } };
   assert.equal((await collect({ core_course_get_enrolled_courses_by_timeline_classification: no })).result, "signedOut");
 });
+test("one closed course doesn't look like being signed out", async () => {
+  const closed = { error: true, exception: { errorcode: "requireloginerror", message: "Course or activity not accessible." } };
+  const r = JSON.parse((await collect({ ...good, core_courseformat_get_state: closed })).result);
+  assert.match(r.problem, /EECS & more/); assert.equal(r.due.length, 1); assert.equal(Object.keys(r.groups).length, 0);
+});
 test("a guest is not 'all clear'", async () => {
   for (const o of [{ script: PAGE.replace("56", "1") }, { script: PAGE.replace("56", "0") }, { script: PAGE.replace(',"userId":56', ""), links: ["https://moodle.test/login/index.php"] }]) {
     const r = await collect(good, o); assert.equal(r.result, "signedOut"); assert.equal(r.asked.length, 0);

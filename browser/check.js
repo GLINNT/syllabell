@@ -19,7 +19,8 @@ if (!globalThis.syllabellReady) {
     const first = Array.isArray(data) ? data[0] : data;
     if (first?.error) {
       const code = first.exception?.errorcode ?? first.errorcode ?? "";
-      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code) });
+      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code),
+        closed: code === "requireloginerror" }); // on a single course this means "you can't open this one", not "signed out"
     }
     return first.data;
   }
@@ -34,7 +35,7 @@ if (!globalThis.syllabellReady) {
         const state = JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id }));
         groups[`c${c.id}`] = courseItems(course, state, config.root);
       } catch (e) {
-        if (e.signedOut) throw e;
+        if (e.signedOut && !e.closed) throw e;
         missed.push(course.name);
       }
     }
@@ -43,12 +44,12 @@ if (!globalThis.syllabellReady) {
       const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now });
       due = r.events.map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: plain(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
-    } catch (e) { if (e.signedOut) throw e; missed.push("due dates"); }
+    } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
     try {
       const r = await ask("message_popup_get_popup_notifications", { useridto: 0, newestfirst: true, limit: 20, offset: 0 });
       groups.messages = r.notifications.map(n => ({ id: `n${n.id}`, title: plain(n.subject), kind: "message", course: "",
         url: ownLink(n.contexturl || config.root, config.root) }));
-    } catch (e) { if (e.signedOut) throw e; } // some schools turn this off
+    } catch (e) { if (e.signedOut && !e.closed) throw e; } // some schools turn this off
     return { groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
   }
 

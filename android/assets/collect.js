@@ -22,7 +22,8 @@
     if (first?.error) {
       const code = first.exception?.errorcode ?? first.errorcode ?? "";
       if (/login|sesskey/i.test(code)) globalThis.syllabellWhy = `Moodle said ${code}`;
-      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code) });
+      throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code),
+        closed: code === "requireloginerror" }); // on a single course this means "you can't open this one", not "signed out"
     }
     return first.data;
   }
@@ -34,7 +35,7 @@
     for (const c of list.courses.slice(0, 40)) {
       const course = { id: c.id, name: plain(c.shortname || c.fullname) };
       try { groups[`c${c.id}`] = courseItems(course, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root); }
-      catch (e) { if (e.signedOut) throw e; missed.push(course.name); }
+      catch (e) { if (e.signedOut && !e.closed) throw e; missed.push(course.name); }
     }
     if (!list.courses.length) missed.push("any current courses");
     let due;
@@ -42,7 +43,7 @@
       const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: Math.floor(Date.now() / 1000) });
       due = r.events.map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: plain(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
-    } catch (e) { if (e.signedOut) throw e; missed.push("due dates"); }
+    } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
     globalThis.syllabellResult = JSON.stringify({ root: config.root, groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" });
   } catch (e) {
     globalThis.syllabellResult = e.signedOut ? "signedOut" : JSON.stringify({ error: e.message });
