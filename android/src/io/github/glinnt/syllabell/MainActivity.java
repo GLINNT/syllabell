@@ -271,6 +271,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public boolean sweeping() { return saved.getBoolean("sweep", false); }
 
+        @JavascriptInterface public String history() { return saved.getString("history", "[]"); }
+
         @JavascriptInterface public void sweep(boolean on) {
             saved.edit().putBoolean("sweep", on).apply();
             Sweep.schedule(MainActivity.this, on);

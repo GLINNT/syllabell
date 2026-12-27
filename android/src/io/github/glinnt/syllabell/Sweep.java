@@ -15,6 +15,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
@@ -35,6 +36,16 @@ public class Sweep extends JobService {
         if (!on) jobs.cancel(ID);
         else if (jobs.getPendingJob(ID) == null) jobs.schedule(new JobInfo.Builder(ID, new ComponentName(c, Sweep.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(SIX_HOURS).build());
+    }
+
+    /** The last dozen checks as [[seconds, how it went]], for Settings. */
+    private void note(String how) {
+        SharedPreferences saved = getSharedPreferences("syllabell", MODE_PRIVATE);
+        try {
+            JSONArray old = new JSONArray(saved.getString("history", "[]")), all = new JSONArray().put(new JSONArray().put(System.currentTimeMillis() / 1000).put(how));
+            for (int i = 0; i < Math.min(11, old.length()); i++) all.put(old.get(i));
+            saved.edit().putString("history", all.toString()).apply();
+        } catch (JSONException e) { saved.edit().remove("history").apply(); }
     }
 
     @Override public boolean onStartJob(JobParameters p) {
@@ -58,7 +69,7 @@ public class Sweep extends JobService {
                 if (!going || started || badPage || !Reader.sameSite(url, root)) return;
                 started = true;
                 Reader.read(v, root, () -> going, answer -> {
-                    if (answer == null) finish(p);
+                    if (answer == null) { note("slow"); finish(p); }
                     else if (answer.equals(Reader.SIGNED_OUT)) signedOut(p, saved);
                     else compare(p, saved, before, answer);
                 });
@@ -69,7 +80,7 @@ public class Sweep extends JobService {
             if (!going) return;
             // Still on another site after all this time means the school wants a sign-in.
             String at = school.getUrl();
-            if (at != null && at.startsWith("https") && !Reader.sameSite(at, root)) signedOut(p, saved); else finish(p);
+            if (at != null && at.startsWith("https") && !Reader.sameSite(at, root)) signedOut(p, saved); else { note("slow"); finish(p); }
         }, Reader.GIVE_UP + 15_000);
         return true;
     }
@@ -79,6 +90,7 @@ public class Sweep extends JobService {
         sums = new WebView(this);
         sums.getSettings().setJavaScriptEnabled(true);
         sums.evaluateJavascript(Reader.asset(this, "core.js") + "\n" + Reader.asset(this, "sweep.js") + "\nsweep(" + JSONObject.quote(before) + "," + answer + "," + System.currentTimeMillis() / 1000 + ")", out -> {
+            String how = "slow";
             try {
                 JSONObject r = new JSONObject((String) new JSONTokener(out).nextValue());
                 // If the app was opened or changed meanwhile, its own result wins.
@@ -88,14 +100,18 @@ public class Sweep extends JobService {
                     Reminders.plan(this, state);
                     Dates.sync(this, state);
                     JSONObject note = r.optJSONObject("note");
+                    how = note != null ? "news" : state.contains("\"problem\":\"\"") ? "ok" : "part";
                     if (note != null) Reminders.show(this, Reminders.NEWS, note.getString("title"), note.getString("text"));
                 }
             } catch (JSONException | ClassCastException e) { /* keep what was saved */ }
+            if (going) note(how);
             finish(p);
         });
     }
 
     private void signedOut(JobParameters p, SharedPreferences saved) {
+        if (!going) return;
+        note("out");
         if (!saved.getBoolean("askedSignIn", false)) {
             saved.edit().putBoolean("askedSignIn", true).apply();
             Reminders.show(this, Reminders.SIGN_IN, "Sign in to keep checking", "Your school signed you out. Reminders you already have still work.");
@@ -106,6 +122,7 @@ public class Sweep extends JobService {
     /** No internet or a broken site isn't a sign-out. The phone tries again after a while. */
     private void tryLater(JobParameters p) {
         if (!going) return;
+        note("net");
         stop();
         jobFinished(p, true);
     }
@@ -124,5 +141,5 @@ public class Sweep extends JobService {
         new Handler(Looper.getMainLooper()).post(() -> { if (a != null) a.destroy(); if (b != null) b.destroy(); });
     }
 
-    @Override public boolean onStopJob(JobParameters p) { stop(); return false; }
+    @Override public boolean onStopJob(JobParameters p) { if (going) note("cut"); stop(); return false; }
 }

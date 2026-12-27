@@ -119,12 +119,19 @@ function settingsPage() {
   box.setAttribute("role", "switch");
   return [el("header", { className: "field welcome" }, el("div", { className: "top" }, el("strong", { textContent: "Syllabell" }), button("Done", () => { settings = sure = false; draw(); }, "")), el("h1", { textContent: "Settings" })),
     el("section", {}, el("h2", { textContent: "Background check" }), el("label", { className: "switch", htmlFor: "sweep" }, el("span", {}, el("strong", { textContent: "Check every 6 hours" }), el("span", { textContent: "Your phone picks the exact time. You'll hear about new files, assignments and messages." })), box),
-      el("p", { className: "soft", style: "margin-top:12px", textContent: "If your school signs you out, you'll get one notification asking you to sign in again." })),
+      el("p", { className: "soft", style: "margin-top:12px", textContent: "If your school signs you out, you'll get one notification asking you to sign in again." }), pastChecks()),
     calendarPart(),
     el("section", {}, el("h2", { textContent: state.name }), el("p", { className: "soft", textContent: sure ? "This deletes your saved deadlines from this phone and signs you out here." : new URL(state.root).host }),
       button(sure ? "Yes, forget everything" : "Change school", () => { if (sure) return forget(); sure = true; draw(); }, sure ? "quiet sure" : "quiet"))];
 }
 
+const HOW = { ok: "Nothing new", news: "Found something new", part: "Couldn't read everything", out: "Your school had signed you out", net: "No connection to your school", slow: "Your school's site took too long", cut: "Your phone stopped it early" };
+function pastChecks() {
+  let past = []; try { past = JSON.parse(phone.history()); } catch { /* an older copy of the app */ }
+  if (!past.length) return el("p", { className: "soft", textContent: phone.sweeping() ? "No background checks yet. The first one can take a few hours." : "" });
+  return el("details", { className: "past" }, el("summary", { textContent: `Last checks (${past.length})` }), el("ul", {}, ...past.map(([at, how]) =>
+    el("li", {}, el("span", { textContent: new Date(at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) }), el("span", { className: "soft", textContent: HOW[how] ?? "" })))));
+}
 function strip(due) {
   const box = el("div", { className: "strip" }), first = midnight(Date.now());
   box.setAttribute("role", "img");

@@ -105,7 +105,8 @@ for (const [title, text] of [["Reminder test A", "Due tomorrow, TEST1"], ["Remin
 adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("9-reminders"); adb("shell cmd statusbar collapse");
 const alarmLines = () => adb("shell dumpsys alarm").toString().split("\n").filter(l => l.includes(PKG)), alarms = () => alarmLines().filter(l => /tag=.*Reminders/.test(l)).length;
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(1500);
-await home(`settings = true; draw()`); await sleep(800); shot("7-settings");
+const past = JSON.parse(await home(`phone.history()`)); console.log("check history:", past.map(p => p[1]).join(", ")); assert.ok(past.length >= 3 && past.some(p => p[1] === "news") && past.some(p => p[1] === "net" || p[1] === "cut") && past.some(p => p[1] === "out"), "the check history is missing something");
+await home(`settings = true; draw(); document.querySelector(".past").open = true`); await sleep(800); shot("7-settings");
 await home(`forget()`); await sleep(2000); assert.equal(await home(`phone.load()`), "{}"); assert.equal(await home(`phone.sweeping()`), false);
 console.log("forget: everything gone");
 
