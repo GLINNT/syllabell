@@ -85,9 +85,9 @@ function outline(text) {
   const seenOn = new Map(); for (const p of pages) for (const l of new Set(p)) seenOn.set(l, (seenOn.get(l) ?? 0) + 1);
   const dull = /^((table of )?contents|objectives|outline|agenda|overview|today|questions\??|thank you.*|references|instructor|address|contact.*|deadline|copyright.*|[A-Z]{2,5}[ -]?\d{3,4}\w?( .{0,12})?|lecture \d+|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d+.*)$/i;
   const title = l => l.length > 2 && l.length < 75 && /\p{L}{3}/u.test(l) && !/[.,;:…]$|\.{4}|https?:|[@©{};=<>]|\/\/|^(page|slide) \d/i.test(l) && !dull.test(l) && !/^(\w{1,2})\1{2,}/.test(l) && !(pages.length > 3 && seenOn.get(l) > pages.length / 3);
-  const words = pages.map(p => p.join(" ").split(" ").length).sort((a, b) => a - b), slides = pages.length > 3 && words[words.length >> 1] < 130;
-  const heads = slides ? pages.map(p => p.slice(0, 3).find(title)) : all.filter(l => title(l) && l.split(" ").length < 10 && (/^\d+(\.\d+)*[.)]? \p{Lu}\p{L}/u.test(l) || /^(chapter|part|section|question|exercise|week|unit) ?\d/i.test(l) || /^[\p{Lu}\d &,'-]{6,}$/u.test(l)));
-  const topics = []; for (const h of heads) { const t = h?.replace(/^(\d+(\.\d+)*[.)]?|[•▪●*-])\s+/, "").replace(/\s*\((cont\S*( ?d)?|\d+( ?(of|\/) ?\d+)?)\)$/i, ""); if (t && !topics.some(x => x.toLowerCase() === t.toLowerCase())) topics.push(t); }
+  const words = pages.map(p => p.join(" ").split(" ").length).sort((a, b) => a - b), slides = pages.length > 3 && words[words.length >> 1] < 150;
+  const heads = slides ? pages.map(p => p.filter(l => !(seenOn.get(l) > pages.length / 3) && /\p{L}{2}/u.test(l)).slice(0, 3).find(title)) : all.filter(l => title(l) && l.split(" ").length < 10 && (/^\d+(\.\d+)*[.)]? \p{Lu}\p{L}/u.test(l) || /^(chapter|part|section|question|exercise|week|unit) ?\d/i.test(l) || /^[\p{Lu}\d &,'-]{6,}$/u.test(l)));
+  const topics = []; for (const h of heads) { const t = h?.replace(/^(\d+(\.\d+)*[.)]?|[^\p{L}\p{N}("]+)\s*/u, "").replace(/\s*\((cont\S*( ?d)?|\d+( ?(of|\/) ?\d+)?)\)$/i, ""); if (t && !topics.some(x => x.toLowerCase() === t.toLowerCase())) topics.push(t); }
   if (topics.length < (slides ? 2 : 4) && pages.length > 1) topics.length = 0; // too few to be the real headings
   const watch = [...new Set(all.filter(l => l.length > 12 && l.length < 200 && !/\.{4}/.test(l) && /\b(due|deadline|midterm|mid-term|final exam|quiz|test \d|exam|worth|marks?|weight\w*)\b/i.test(l) && /\d/.test(l)))].slice(0, 3);
   return { topics, watch };
