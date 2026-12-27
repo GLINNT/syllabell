@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private String root = "";
     private boolean wantCheck, browsing, sentToSignIn, badPage;
     private int round; // a new number makes older timers stop
+    private Runnable whenThere; // waiting for the school's page before getting a file
     private int page, finished; // which page is loading, and the last one that finished
 
     @Override protected void onCreate(Bundle b) {
@@ -82,6 +83,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView v, String url) {
                 showAddress(url);
                 finished = page;
+                if (whenThere != null && !badPage && Reader.sameSite(url, root)) { Runnable go = whenThere; whenThere = null; go.run(); }
                 ready(url);
             }
         });
@@ -98,7 +100,7 @@ public class MainActivity extends Activity {
         address.setTextColor(Color.rgb(207, 230, 217));
         address.setPadding(24, 0, 24, 0);
         LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(Color.rgb(11, 90, 58));
+        bar.setBackgroundColor(Color.rgb(10, 82, 54));
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(back);
         bar.addView(address, new LinearLayout.LayoutParams(0, -2, 1));
@@ -110,7 +112,7 @@ public class MainActivity extends Activity {
         panel.setVisibility(View.INVISIBLE);
 
         FrameLayout all = new FrameLayout(this);
-        all.setBackgroundColor(Color.rgb(11, 90, 58)); // behind the clock and the bottom bar
+        all.setBackgroundColor(Color.rgb(10, 82, 54)); // behind the clock and the bottom bar
         all.addView(home, new FrameLayout.LayoutParams(-1, -1));
         all.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         if (Build.VERSION.SDK_INT >= 30) all.setOnApplyWindowInsetsListener((v, in) -> {
@@ -202,6 +204,43 @@ public class MainActivity extends Activity {
         if (code == 2) sendCalendars();
     }
 
+    /** You tapped "What's in it?": get that one file through the school's page, then read it here. */
+    private void readFile(String id, String url) {
+        long until = System.currentTimeMillis() + 90_000;
+        Runnable get = () -> {
+            school.evaluateJavascript(Reader.asset(this, "fetch.js") + "\nsyllabellFetch(" + org.json.JSONObject.quote(url) + ")", null);
+            waitForFile(id, until);
+        };
+        String at = school.getUrl();
+        if (Reader.sameSite(at, root) && !at.contains("/login/")) { get.run(); return; }
+        whenThere = get;
+        ui.postDelayed(() -> { if (whenThere == get) { whenThere = null; fileError(id, "signedOut"); } }, 30_000);
+        school.loadUrl(root + "/my/");
+    }
+
+    private void waitForFile(String id, long until) {
+        ui.postDelayed(() -> school.evaluateJavascript("globalThis.syllabellFile || null", answer -> {
+            if (answer == null || !answer.startsWith("\"")) {
+                if (System.currentTimeMillis() < until) waitForFile(id, until); else fileError(id, "That took too long. Try again.");
+                return;
+            }
+            school.evaluateJavascript("globalThis.syllabellFile = ''", null);
+            new Thread(() -> {
+                org.json.JSONObject out;
+                try {
+                    org.json.JSONObject got = new org.json.JSONObject((String) new org.json.JSONTokener(answer).nextValue());
+                    out = got.has("error") ? got : Files.about(getApplicationContext(), got);
+                } catch (org.json.JSONException | RuntimeException | OutOfMemoryError e) { ui.post(() -> fileError(id, "I couldn't read this one.")); return; }
+                String text = out.toString();
+                ui.post(() -> home.evaluateJavascript("fromFile(" + org.json.JSONObject.quote(id) + "," + text + ")", null));
+            }).start();
+        }), 500);
+    }
+
+    private void fileError(String id, String why) {
+        home.evaluateJavascript("fromFile(" + org.json.JSONObject.quote(id) + ",{error:" + org.json.JSONObject.quote(why) + "})", null);
+    }
+
     private void needSignIn() {
         wantCheck = false; round++;
         tell("signin", "");
@@ -256,6 +295,10 @@ public class MainActivity extends Activity {
                 panel.setVisibility(View.VISIBLE);
                 school.loadUrl(url);
             });
+        }
+
+        @JavascriptInterface public void about(String id, String url) {
+            ui.post(() -> { if (Reader.sameSite(url, root) && !wantCheck && !browsing) readFile(id, url); else fileError(id, "Wait for the check to finish, then try again."); });
         }
 
         @JavascriptInterface public void site(String site) { ui.post(() -> root = site); }

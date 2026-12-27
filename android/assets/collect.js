@@ -36,7 +36,7 @@
       const course = { id: c.id, name: courseName(c.shortname || c.fullname) };
       try {
         const items = groups[`c${c.id}`] = courseItems(course, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root);
-        courses.push({ name: course.name, items: items.length, url: ownLink(`${config.root}/course/view.php?id=${c.id}`, config.root) });
+        courses.push({ name: course.name, items: items.length, list: items.slice(-150).map(i => ({ id: i.id, title: i.title, kind: i.kind, url: i.url })), url: ownLink(`${config.root}/course/view.php?id=${c.id}`, config.root) });
       }
       catch (e) { if (e.signedOut && !e.closed) throw e; (e.closed ? closed : missed).push(course.name); }
     }

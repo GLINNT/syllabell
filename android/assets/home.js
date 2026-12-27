@@ -1,7 +1,7 @@
 "use strict";
 const app = document.getElementById("app");
-const COLOURS = ["#0b6b8a", "#a33a5b", "#6a4bb3", "#a84f12", "#2f6b2a", "#3757b8", "#8a3f8f", "#6d5a10"];
-let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false, calendars = null, calendarNote = "";
+const COLOURS = ["#8fd8ff", "#ffb3c7", "#cdbcff", "#ffc48a", "#b6e88f", "#a9c1ff", "#f3b0f5", "#ffe07a"];
+let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false, calendars = null, calendarNote = "", inside = "", reading = "";
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const button = (text, onclick, className = "key") => el("button", { textContent: text, onclick, className });
@@ -47,7 +47,33 @@ function welcome() {
     el("p", { className: "soft facts", textContent: "Unofficial. Not made or approved by any school, or by Moodle." })];
 }
 
-function forget() { state = {}; settings = sure = false; notice = ""; busy = false; signIn = false; phone.forget(); draw(); scrollTo(0, 0); }
+function forget() { state = {}; inside = reading = ""; settings = sure = false; notice = ""; busy = false; signIn = false; phone.forget(); draw(); scrollTo(0, 0); }
+
+// "What's in it?" for one file. The answer stays on this phone, in state.about.
+const READABLE = ["file", "page", "assignment"];
+function whatsInIt(i) {
+  const got = state.about?.[i.id], ask = () => { reading = i.id; draw(); phone.about(i.id, i.url); };
+  if (!READABLE.includes(i.kind)) return [];
+  if (reading === i.id) return [el("p", { className: "about soft", textContent: "Reading it. The first time can take a few minutes." })];
+  if (!got) return [button("What's in it?", ask, "ask")];
+  if (got.error) return [el("p", { className: "about", textContent: got.error === "signedOut" ? "Your school signed you out. Tap Check now to sign in, then try again." : got.error }), button("Try again", ask, "ask")];
+  const facts = [got.pages ? count(got.pages, "page") : "", got.how === "ai" ? "Written by the AI on your phone, so check anything important" : "The first lines", got.part ? "covers the first part only" : ""].filter(Boolean).join(". ");
+  return [el("p", { className: "about", textContent: got.about }), el("p", { className: "about soft small", textContent: `${facts}.` })];
+}
+function fromFile(id, got) { // called by the app
+  if (reading === id) reading = "";
+  const all = Object.entries({ ...(state.about ?? {}), [id]: got }).slice(-60);
+  state.about = Object.fromEntries(all); save(); draw();
+}
+function itemCard(i, course, side) {
+  return el("li", { className: "item" }, tint(el("button", { className: "row new", onclick: () => phone.open(i.url) }, el("i"), el("span", {}, el("strong", { textContent: i.title }),
+    el("span", { textContent: [side ? course : "", i.kind].filter(Boolean).join(", ") })), el("span", { className: "soft", textContent: side ?? "" })), course), ...whatsInIt(i));
+}
+function coursePage(c) {
+  return [el("header", { className: "field welcome" }, el("div", { className: "top" }, el("strong", { textContent: "Syllabell" }), button("Back", () => { inside = ""; draw(); scrollTo(0, 0); }, "")), el("h1", { textContent: c.name }),
+    el("p", { textContent: "Asking what's in a file opens it on your school's site, so it counts as viewed." }), button("Open the course", () => phone.open(c.url))),
+    el("section", {}, el("ul", {}, ...[...(c.list ?? [])].reverse().map(i => itemCard(i, c.name))))];
+}
 
 function gotCalendars(list) { // called by the app
   calendars = null; calendarNote = "";
@@ -108,16 +134,16 @@ function main() {
   if (due.length > 1) out.push(el("section", {}, el("h2", { textContent: "After that" }), el("ul", {}, ...due.slice(1).map(d => el("li", {}, tint(el("button", { className: "row", onclick: () => phone.open(d.url) },
     el("span", { className: "date" }, show(d.when, { month: "short" }), el("b", { textContent: new Date(d.when * 1000).getDate() })), el("span", {}, el("strong", { textContent: d.title }), el("span", { textContent: [d.course, show(d.when, { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(/[ \u202f](?=[AP]M)/i, "\u00a0")].filter(Boolean).join(", ") })),
     el("b", { textContent: left(d.when), className: d.when - now < 172800 ? "late" : "" })), d.course))))));
-  out.push(el("section", {}, el("h2", { textContent: "New in your courses" }), news.length ? el("ul", {}, ...news.map(n => el("li", {}, tint(el("button", { className: "row new", onclick: () => phone.open(n.url) }, el("i"), el("span", {}, el("strong", { textContent: n.title }), el("span", { textContent: [n.course, n.kind].filter(Boolean).join(", ") })), el("span", { className: "soft", textContent: ago(n.found) })), n.course))))
+  out.push(el("section", {}, el("h2", { textContent: "New in your courses" }), news.length ? el("ul", {}, ...news.map(n => itemCard(n, n.course, ago(n.found))))
     : el("p", { className: "soft", textContent: "Nothing yet. New files, assignments and messages will show up here." })));
   if (state.courses?.length) out.push(el("section", {}, el("h2", { textContent: "Your courses" }),
-    el("ul", {}, ...state.courses.map(c => el("li", {}, tint(el("button", { className: "row new", onclick: () => phone.open(c.url) }, el("i"), el("span", {}, el("strong", { textContent: c.name }), el("span", { textContent: count(c.items, "item") }))), c.name)))),
+    el("ul", {}, ...state.courses.map(c => el("li", {}, tint(el("button", { className: "row new", onclick: () => { inside = c.name; draw(); scrollTo(0, 0); } }, el("i"), el("span", {}, el("strong", { textContent: c.name }), el("span", { textContent: count(c.items, "item") }))), c.name)))),
     ...(state.closed?.length ? [el("p", { className: "soft", style: "margin-top:12px", textContent: `Not open to you on your school's site: ${state.closed.join(", ")}.` })] : [])));
   out.push(el("section", {}, el("p", { className: "soft", textContent: busy ? "Checking your courses now" : `Checked ${ago(state.checked)}` }), ...(busy || signIn ? [] : [button("Check now", () => check(false), "quiet")])));
   return out;
 }
 
-function draw() { app.replaceChildren(...(!state.root ? picker() : settings ? settingsPage() : state.checked ? main() : welcome())); }
+function draw() { app.replaceChildren(...(!state.root ? picker() : settings ? settingsPage() : state.courses?.some(c => c.name === inside) ? coursePage(state.courses.find(c => c.name === inside)) : state.checked ? main() : welcome())); }
 
 // Called by the app.
 function fromSchool(text) {

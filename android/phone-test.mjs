@@ -63,6 +63,17 @@ assert.equal(rows.filter(r => r.includes("Lab 9")).length, 1); assert.ok(rows.so
 assert.ok(rows.some(r => r.includes("Dentist") && r.includes(`${first}000`)), "someone else's event changed"); assert.equal(rows.length, own + 2);
 await home(`phone.useCalendar("", ""); state.due = JSON.parse(keep); save(); draw()`); console.log("calendar check: added once, moved once, left the other event alone");
 
+// "What's in it?": gets a file through the school's page and reads it on the phone.
+await home(`state.offered = true; check(false)`); await until("a fresh check", () => home(`!busy && state.courses?.some(c => c.list?.length)`), 90);
+const files = JSON.parse(await home(`JSON.stringify(state.courses.flatMap(c => c.list.map(i => ({ ...i, course: c.name }))).filter(i => i.kind === "file" || i.kind === "page").sort((a, b) => a.kind < b.kind ? -1 : 1).slice(0, 6))`));
+console.log("check files:", files.map(f => `${f.kind} ${f.title}`).join(" | ")); let readOne = 0;
+for (const f of files) {
+  await home(`phone.about(${JSON.stringify(f.id)}, ${JSON.stringify(f.url)})`);
+  const got = JSON.parse(await until(`"${f.title}" to be read`, () => home(`state.about?.[${JSON.stringify(f.id)}] && JSON.stringify(state.about[${JSON.stringify(f.id)}])`), 110));
+  console.log("check read:", f.kind, f.title, "|", got.error ?? `${got.how}, ${got.pages} pages, ${got.about.slice(0, 90).replace(/\n/g, " / ")}`); assert.notEqual(got.error, "signedOut"); if (got.about) { readOne++; await home(`inside = ${JSON.stringify(f.course)}; draw()`); }
+}
+await sleep(800); shot("6d-course"); assert.ok(readOne, "no file could be read"); await home(`inside = ""; draw()`);
+
 // No internet must not look like a sign-out, in the app or in the background.
 const kept = await home(`JSON.stringify([state.checked, state.due.length])`);
 adb("shell cmd connectivity airplane-mode enable"); await sleep(4000);
