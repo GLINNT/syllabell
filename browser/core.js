@@ -60,13 +60,38 @@ function courseItems(course, state, root) {
   });
 }
 
-// Compare what Moodle has with what was there last time. The first look at a
-// course is remembered quietly, so nobody gets 200 "new" things on day one.
+// Moodle hands out at most 50 due dates at a time, and a full term can have more. Without the rest,
+// number 51 would look like a new due date every time an earlier one passed.
+async function dueEvents(ask, now) {
+  const all = new Map();
+  for (let page = 0, after = 0; page < 6; page++) {
+    const { events } = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now, ...(after ? { aftereventid: after } : {}) });
+    const before = all.size;
+    for (const e of events) all.set(e.id, e);
+    if (events.length < 50 || all.size === before) break;
+    after = events[events.length - 1].id;
+  }
+  return [...all.values()];
+}
+
+// A course that opened since the last check gets one line, not one for everything in it. Quiet if you
+// asked for the course yourself, or if the last check had trouble and may just have missed it.
+function opened(old, group, items, root, now) {
+  const id = group.slice(1), wasShut = (old.closed ?? []).some(c => String(c.id) === id);
+  if (!old.checked || group === "messages" || !items.length || old.want?.[id] === "show" || (old.problem && !wasShut)) return [];
+  const outline = items.some(i => /\b(outline|syllabus)\b/i.test(i.title));
+  return [{ id: `o${id}`, title: `Now open, ${items.length} thing${items.length === 1 ? "" : "s"} inside${outline ? ", with the outline" : ""}`,
+    kind: "course", course: items[0].course, url: root ? ownLink(`${root}/course/view.php?id=${id}`, root) : items[0].url, found: now }];
+}
+
+// Compare what Moodle has with what was there last time. On the very first check
+// everything is remembered quietly, so nobody gets 200 "new" things on day one.
 function update(old, found, now) {
   const seen = { ...(old.seen ?? {}) }, fresh = [];
   for (const [group, items] of Object.entries(found.groups)) {
     const before = seen[group] && new Set(seen[group]);
     if (before) for (const i of items) if (!before.has(i.id)) fresh.push({ ...i, found: now });
+    if (!before) fresh.push(...opened(old, group, items, found.root, now));
     seen[group] = [...new Set([...(before ?? []), ...items.map(i => i.id)])];
   }
   return { state: { ...old, seen, due: found.due ?? old.due ?? [], news: [...fresh, ...(old.news ?? [])].slice(0, 100),
@@ -96,4 +121,4 @@ function outline(text) {
   return { topics, watch };
 }
 
-if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, whenIs, outline, ownLink, courseItems, update, reminders, dueShown };
+if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, whenIs, outline, ownLink, courseItems, dueEvents, update, reminders, dueShown };

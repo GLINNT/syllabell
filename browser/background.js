@@ -44,7 +44,8 @@ api.alarms.onAlarm.addListener(remind);
 api.runtime.onMessage.addListener(m => {
   if (m.type !== "news") return;
   const [one] = m.items;
-  if (m.items.length === 1) notify(one.url, one.title, `New ${one.kind}${one.course ? ` in ${one.course}` : ""}`);
-  else notify(`${m.root}/my/`, `${m.items.length} new things on Moodle`, m.items.slice(0, 4).map(i => i.title).join("\n"));
+  if (m.items.length === 1 && one.kind === "course") notify(one.url, one.course, one.title);
+  else if (m.items.length === 1) notify(one.url, one.title, `New ${one.kind}${one.course ? ` in ${one.course}` : ""}`);
+  else notify(`${m.root}/my/`, `${m.items.length} new things on Moodle`, m.items.slice(0, 4).map(i => i.kind === "course" ? `${i.course}: ${i.title}` : i.title).join("\n"));
 });
 api.notifications.onClicked.addListener(id => { if (id.startsWith("https://")) api.tabs.create({ url: id }); });

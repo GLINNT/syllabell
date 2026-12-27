@@ -19,13 +19,31 @@ test("first look is quiet, then only new things count", () => {
   const one = c.update({}, { groups: { c1: [a] } }, 10);
   assert.equal(one.fresh.length, 0);
   const two = c.update(one.state, { groups: { c1: [a, b], c2: [{ id: "m9" }] } }, 20);
-  assert.deepEqual(two.fresh.map(f => f.id), ["m2"]);
+  assert.deepEqual(two.fresh.map(f => f.id), ["m2", "o2"]); // and one line for the course that just opened
   assert.equal(c.update(two.state, { groups: { c1: [a, b] } }, 30).fresh.length, 0);
 });
 test("a course that couldn't be read isn't forgotten", () => {
   const one = c.update({}, { groups: { c1: [{ id: "m1" }] }, due: [{ id: 5 }] }, 1);
   const two = c.update(one.state, { groups: {} }, 2);
   assert.deepEqual([two.state.seen, two.state.due], [{ c1: ["m1"] }, [{ id: 5 }]]);
+});
+test("a course that opens later gets one line, once, and only when it really just opened", () => {
+  const i = (id, title) => ({ id, title, course: "EECS 2031 lecture 1", kind: "file", url: root }), groups = { c1: [i("m1", "A")], c2: [i("m8", "Course Outline"), i("m9", "Week 1")] };
+  const old = { checked: 5, seen: { c1: ["m1"] }, closed: [{ id: 2 }] }, two = c.update(old, { root, groups }, 20);
+  assert.deepEqual(two.fresh, [{ id: "o2", title: "Now open, 2 things inside, with the outline", kind: "course", course: "EECS 2031 lecture 1", url: `${root}/course/view.php?id=2`, found: 20 }]);
+  assert.equal(c.update(two.state, { root, groups }, 30).fresh.length, 0);
+  const quiet = o => assert.equal(c.update({ ...old, closed: [], ...o }, { root, groups }, 20).fresh.length, 0);
+  quiet({ checked: undefined }); quiet({ want: { 2: "show" } }); quiet({ problem: "Couldn't read: EECS 2031 lecture 1" });
+  assert.equal(c.update({ ...old, problem: "Couldn't read: due dates" }, { root, groups }, 20).fresh.length, 1); // it was shut last time, so this is real
+  assert.equal(c.update(old, { root, groups: { ...groups, c2: [] } }, 20).fresh.length, 0); // open but empty: wait for the first file
+  assert.equal(c.update({ checked: 5, seen: {} }, { root, groups: { messages: [i("n1", "Hi")] } }, 20).fresh.length, 0);
+});
+test("reads past Moodle's limit of 50 due dates", async () => {
+  const all = Array.from({ length: 120 }, (_, n) => ({ id: 500 - n, timesort: 100 + n })), asked = [];
+  const ask = (_, a) => { asked.push(a); const from = a.aftereventid ? all.findIndex(e => e.id === a.aftereventid) + 1 : 0; return { events: all.slice(from, from + a.limitnum) }; };
+  assert.deepEqual((await c.dueEvents(ask, 1)).map(e => e.id), all.map(e => e.id)); assert.equal(asked.length, 3);
+  let stuck = 0; assert.equal((await c.dueEvents(() => { stuck++; return { events: all.slice(0, 50) }; }, 1)).length, 50); assert.equal(stuck, 2); // a site that ignores "after"
+  let few = 0; assert.equal((await c.dueEvents(() => { few++; return { events: [] }; }, 1)).length, 0); assert.equal(few, 1);
 });
 test("reminds once per date", () => {
   const s = { due: [{ id: 1, when: 1000 }, { id: 2, when: 999999 }] };

@@ -48,8 +48,7 @@
     if (!courses.length && !older.length) missed.push("any current courses");
     let due;
     try {
-      const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now });
-      due = r.events.filter(e => !older.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
+      due = (await dueEvents(ask, now)).filter(e => !older.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
     } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
     globalThis.syllabellResult = JSON.stringify({ root: config.root, groups, due, courses, closed, older, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" });

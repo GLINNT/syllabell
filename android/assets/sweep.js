@@ -19,9 +19,10 @@ function summary(fresh, dates, zone) {
     ? { title: dates[0].moved ? "A due date moved" : "New due date", text: `${[shortCourse(dates[0].course), dateLines[0]].filter(Boolean).join(": ")}` }
     : { title: `${dates.length} due dates added or moved`, text: dateLines.join("\n") };
   const courses = [...new Set(items.map(i => shortCourse(i.course)))], [one] = courses;
-  if (items.length === 1) return { title: [one, items[0].title].filter(Boolean).join(": "), text: [`New ${items[0].kind}`, ...dateLines].join("\n") };
-  const title = prep.length ? `Maybe test prep: ${prep[0].title}` : `${items.length} new things in ${courses.length === 1 && one ? one : "your courses"}`;
-  return { title, text: [...courses.map(c => `${c || "Other"}: ${some(items.filter(i => shortCourse(i.course) === c).map(i => i.title), 3)}`), ...dateLines].join("\n") };
+  if (items.length === 1) return { title: [one, items[0].title].filter(Boolean).join(": "), text: [items[0].kind === "course" ? "Tap to look around" : `New ${items[0].kind}`, ...dateLines].join("\n") };
+  const title = items.every(i => i.kind === "course") ? `${courses.length === 1 ? one : `${courses.length} courses`} just opened` : prep.length ? `Maybe test prep: ${prep[0].title}` : `${items.length} new things in ${courses.length === 1 && one ? one : "your courses"}`;
+  const label = i => i.kind === "course" ? i.title.toLowerCase() : i.title;
+  return { title, text: [...courses.map(c => `${c || "Other"}: ${some([...new Set(items.filter(i => shortCourse(i.course) === c).map(label))], 3)}`), ...dateLines].join("\n") };
 }
 
 function sweep(before, text, now) {

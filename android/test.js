@@ -72,6 +72,17 @@ test("one notification sums it up, test prep first", () => {
   assert.match(say([], [{ title: "Lab 9", course: a, when: 1799470800, moved: false }]).text, /is due Fri.*Jan.* 8.*11:59/); // 12:00 AM on Saturday
 });
 
+test("courses that open at the start of term are one notification", () => {
+  const c = vm.createContext({ URL }); vm.runInContext(CORE + "\n" + read("assets/sweep.js"), c);
+  const root = "https://moodle.test", f = (id, course, title = "Week 1") => ({ id, title, kind: "file", course, url: root }), a = "EECS 2031 lecture 1", b = "EECS 3482 lecture 1", lab = "EECS 2031 lab 1";
+  const old = { root, checked: 5, due: [], seen: { c1: ["m1"] }, closed: [{ id: 2 }, { id: 3 }, { id: 4 }] };
+  const go = groups => JSON.parse(c.sweep(JSON.stringify(old), JSON.stringify({ root, groups, due: [] }), 100)).note;
+  assert.deepEqual(go({ c2: [f("m2", a, "Course outline"), f("m3", a)] }), { title: "EECS 2031: Now open, 2 things inside, with the outline", text: "Tap to look around" });
+  assert.deepEqual(go({ c2: [f("m2", a)], c3: [f("m4", b), f("m5", b)], c4: [f("m6", lab)] }), { title: "2 courses just opened", text: "EECS 2031: now open, 1 thing inside\nEECS 3482: now open, 2 things inside" });
+  assert.equal(go({ c2: [f("m2", a)], c4: [f("m6", lab)] }).title, "EECS 2031 just opened"); // lecture and lab pages of one course
+  assert.equal(go({ c1: [f("m1", a), f("m7", a, "Quiz 1 practice")], c3: [f("m4", b)] }).title, "Maybe test prep: Quiz 1 practice");
+});
+
 test("a hidden course isn't read, and neither are its due dates", async () => {
   const more = { ...good, core_calendar_get_action_events_by_timesort: { data: { events: [{ id: 9, name: "x", timesort: 2e9, url: "", course: { id: 7, shortname: "EECS" } }] } } };
   const r = JSON.parse((await collect(more, { want: { 7: "hide" } })).result);
