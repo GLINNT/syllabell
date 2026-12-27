@@ -192,6 +192,16 @@ public class MainActivity extends Activity {
         tell("problem", why);
     }
 
+    private void sendCalendars() {
+        String list = Dates.allowed(this) ? Dates.list(this) : "null";
+        home.evaluateJavascript("gotCalendars(" + list + ")", null);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] asked, int[] answers) {
+        super.onRequestPermissionsResult(code, asked, answers);
+        if (code == 2) sendCalendars();
+    }
+
     private void needSignIn() {
         wantCheck = false; round++;
         tell("signin", "");
@@ -204,6 +214,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void save(String state) {
             saved.edit().putString("state", state).apply();
             Reminders.plan(MainActivity.this, state);
+            Dates.sync(MainActivity.this, state);
+        }
+
+        /** Asks Android for calendar access if needed, then tells our page which calendars there are. */
+        @JavascriptInterface public void askCalendars() {
+            ui.post(() -> { if (Dates.allowed(MainActivity.this)) sendCalendars(); else requestPermissions(Dates.ASK, 2); });
+        }
+
+        @JavascriptInterface public String calendar() { return saved.getLong("calendar", -1) < 0 ? "" : saved.getString("calendarName", ""); }
+
+        /** id is text because our page can't hold every number a phone can. Empty means off. */
+        @JavascriptInterface public void useCalendar(String id, String name) {
+            saved.edit().putLong("calendar", id.isEmpty() ? -1 : Long.parseLong(id)).putString("calendarName", name).apply();
+            Dates.sync(MainActivity.this, load());
         }
 
         @JavascriptInterface public boolean sweeping() { return saved.getBoolean("sweep", false); }

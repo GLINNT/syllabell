@@ -47,6 +47,22 @@ adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("5-noti
 adb(`shell am start -W -n ${PKG}/.MainActivity`); await sleep(3000); shot("6-news");
 assert.equal(await home(`state.news.length`), 1);
 
+// Calendar: adds a due date once, moves it when it moves, and leaves other events alone.
+for (const p of ["READ_CALENDAR", "WRITE_CALENDAR"]) adb(`shell pm grant ${PKG} android.permission.${p}`);
+const CAL = "content://com.android.calendar", AS = "?caller_is_syncadapter=true\\&account_name=t\\&account_type=LOCAL";
+adb(`shell "content insert --uri ${CAL}/calendars${AS} --bind account_name:s:t --bind account_type:s:LOCAL --bind name:s:Mine --bind calendar_displayName:s:Mine --bind calendar_access_level:i:700 --bind ownerAccount:s:t --bind visible:i:1 --bind sync_events:i:1"`);
+const events = () => adb(`shell "content query --uri ${CAL}/events --projection title:dtend"`).toString().trim().split("\n").filter(l => l.startsWith("Row"));
+await home(`settings = true; phone.askCalendars()`); const using = await until("the calendar to be picked", () => home(`phone.calendar()`), 20); assert.equal(using, "Mine");
+await sleep(500); shot("6c-calendar"); await home(`settings = false; draw()`);
+const first = Math.floor(Date.now() / 1000) + 5 * 86400;
+const own = events().length; adb(`shell "content insert --uri ${CAL}/events --bind calendar_id:i:1 --bind title:s:Dentist --bind dtstart:l:${first}000 --bind dtend:l:${first}000 --bind eventTimezone:s:UTC"`);
+await home(`globalThis.keep = JSON.stringify(state.due); state.due = [{ id: 77, title: "Lab 9", course: "TEST", when: ${first}, url: state.root }]; save(); save()`); await sleep(1000);
+let rows = events(); assert.equal(rows.filter(r => r.includes("Due: Lab 9 (TEST)")).length, 1); assert.ok(rows.some(r => r.includes(`${first}000`) && r.includes("Lab 9")));
+await home(`state.due[0].when = ${first + 86400}; save()`); await sleep(1000); rows = events();
+assert.equal(rows.filter(r => r.includes("Lab 9")).length, 1); assert.ok(rows.some(r => r.includes("Lab 9") && r.includes(`${first + 86400}000`)), "the event didn't move");
+assert.ok(rows.some(r => r.includes("Dentist") && r.includes(`${first}000`)), "someone else's event changed"); assert.equal(rows.length, own + 2);
+await home(`phone.useCalendar("", ""); state.due = JSON.parse(keep); save(); draw()`); console.log("calendar check: added once, moved once, left the other event alone");
+
 // No internet must not look like a sign-out, in the app or in the background.
 const kept = await home(`JSON.stringify([state.checked, state.due.length])`);
 adb("shell cmd connectivity airplane-mode enable"); await sleep(4000);

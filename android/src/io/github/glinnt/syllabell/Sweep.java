@@ -15,7 +15,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
@@ -87,15 +86,9 @@ public class Sweep extends JobService {
                     String state = r.getJSONObject("state").toString();
                     saved.edit().putString("state", state).remove("askedSignIn").apply();
                     Reminders.plan(this, state);
-                    JSONArray fresh = r.getJSONArray("fresh");
-                    if (fresh.length() == 1) {
-                        JSONObject one = fresh.getJSONObject(0);
-                        Reminders.show(this, Reminders.NEWS, one.getString("title"), "New " + one.getString("kind") + (one.optString("course").isEmpty() ? "" : " in " + one.getString("course")));
-                    } else if (fresh.length() > 1) {
-                        StringBuilder list = new StringBuilder();
-                        for (int i = 0; i < Math.min(5, fresh.length()); i++) list.append(i == 0 ? "" : "\n").append(fresh.getJSONObject(i).getString("title"));
-                        Reminders.show(this, Reminders.NEWS, fresh.length() + " new things from your courses", list.toString());
-                    }
+                    Dates.sync(this, state);
+                    JSONObject note = r.optJSONObject("note");
+                    if (note != null) Reminders.show(this, Reminders.NEWS, note.getString("title"), note.getString("text"));
                 }
             } catch (JSONException | ClassCastException e) { /* keep what was saved */ }
             finish(p);

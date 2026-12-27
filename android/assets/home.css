@@ -30,3 +30,5 @@ label.for{display:block;margin-top:20px;font-weight:600;color:#fff}
 .quiet{display:block;width:100%;min-height:54px;border-radius:27px;background:var(--step);font-weight:600;margin-top:12px}.quiet.sure{background:var(--late);color:var(--ground)}
 .facts{display:grid;gap:18px;padding:28px 20px 0}.facts strong{display:block;font-size:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pick{margin-bottom:8px;overflow-wrap:anywhere}.note .quiet{margin-top:8px}

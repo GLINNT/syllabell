@@ -52,7 +52,21 @@ test("background check: quiet first time, then only what's new, and keeps the sc
   const one = run({ root: "https://moodle.test", name: "T" }, { groups: { c1: [item("m1")] }, due: [] });
   assert.equal(one.fresh.length, 0); assert.equal(one.state.root, "https://moodle.test"); assert.equal(one.state.name, "T");
   const two = run(one.state, { groups: { c1: [item("m1"), item("m2")] }, due: [] });
-  assert.deepEqual(two.fresh.map(f => f.id), ["m2"]);
+  assert.deepEqual(two.fresh.map(f => f.id), ["m2"]); assert.deepEqual({ ...two.note }, { title: "A: m2", text: "New file" }); assert.equal(one.note, null);
+  const d = when => [{ id: 5, title: "Lab 9", course: "A", when, url: "https://moodle.test" }], g = { c1: [item("m1"), item("m2")] };
+  const three = run(two.state, { groups: g, due: d(9e8) }); assert.equal(three.note.title, "New due date");
+  assert.equal(run(three.state, { groups: g, due: d(9e8) }).note, null);
+  assert.equal(run(three.state, { groups: g, due: d(9.1e8) }).note.title, "A due date moved");
   assert.equal(run(two.state, { groups: { c1: [item("m1"), item("m2")] }, due: [] }).fresh.length, 0);
   assert.equal(run(two.state, { error: "x" }).state, null);
+});
+
+test("one notification sums it up, test prep first", () => {
+  const c = vm.createContext({ URL }); vm.runInContext(CORE + "\n" + read("assets/sweep.js"), c);
+  const i = (title, course, kind = "file") => ({ title, course, kind }), a = "EECS 2021 lecture 1", say = (f, d = []) => ({ ...c.summary(f, d, "America/Toronto") });
+  assert.deepEqual(say([i("Final exam practice", a)]), { title: "EECS 2021: Final exam practice", text: "New file" });
+  assert.deepEqual(say([i("Week 9", a), i("Midterm review", a)]), { title: "Maybe test prep: Midterm review", text: "EECS 2021: Midterm review, Week 9" });
+  assert.equal(say([i("Latest notes", a), i("Lab 2", a)]).title, "2 new things in EECS 2021");
+  assert.equal(say([1, 2, 3, 4, 5].map(n => i(`W${n}`, a)).concat(i("X", "EECS 2030 lab 1"))).text, "EECS 2021: W1, W2, W3 and 2 more\nEECS 2030: X");
+  const text = say([], [{ title: "Lab 9", course: a, when: 1799470740, moved: false }]).text; assert.match(text, /^EECS 2021: Lab 9 is due Fri.*Jan.* 8.*11:59/);
 });

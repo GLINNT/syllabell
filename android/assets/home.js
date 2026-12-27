@@ -1,7 +1,7 @@
 "use strict";
 const app = document.getElementById("app");
 const COLOURS = ["#0b6b8a", "#a33a5b", "#6a4bb3", "#a84f12", "#2f6b2a", "#3757b8", "#8a3f8f", "#6d5a10"];
-let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false;
+let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false, calendars = null, calendarNote = "";
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const button = (text, onclick, className = "key") => el("button", { textContent: text, onclick, className });
@@ -49,12 +49,34 @@ function welcome() {
 
 function forget() { state = {}; settings = sure = false; notice = ""; busy = false; signIn = false; phone.forget(); draw(); scrollTo(0, 0); }
 
+function gotCalendars(list) { // called by the app
+  calendars = null; calendarNote = "";
+  if (!list) calendarNote = "Syllabell isn't allowed to use your calendar. You can change that in your phone's settings, under Apps.";
+  else if (!list.length) calendarNote = "No calendar found on this phone. Add one in your calendar app first.";
+  else if (list.length === 1) phone.useCalendar(String(list[0].id), list[0].name);
+  else calendars = list;
+  draw();
+}
+function calendarPart() {
+  const on = phone.calendar(), box = el("input", { type: "checkbox", id: "calendar", checked: !!on || !!calendars, onchange: () => {
+    if (box.checked) return phone.askCalendars();
+    calendars = null; phone.useCalendar("", ""); draw(); } });
+  box.setAttribute("role", "switch");
+  const pick = c => button(c.name === c.account ? c.name : `${c.name} (${c.account})`, () => { phone.useCalendar(String(c.id), c.name); calendars = null; draw(); }, "quiet pick");
+  return el("section", {}, el("h2", { textContent: "Calendar" }), el("label", { className: "switch", htmlFor: "calendar" }, el("span", {}, el("strong", { textContent: "Add due dates to my calendar" }),
+    el("span", { textContent: on ? `Going into ${on}. If a date moves, the event moves too.` : "You pick which calendar." })), box),
+    ...(calendars ? [el("p", { className: "soft", style: "margin:12px 0", textContent: "Which calendar?" }), ...calendars.map(pick)] : []),
+    ...(calendarNote ? [el("p", { className: "note", textContent: calendarNote })] : []));
+}
+function sweepOn(on) { phone.sweep(on); if (on) phone.allowNotifications(); }
+
 function settingsPage() {
-  const box = el("input", { type: "checkbox", id: "sweep", checked: phone.sweeping(), onchange: () => { phone.sweep(box.checked); if (box.checked) phone.allowNotifications(); } });
+  const box = el("input", { type: "checkbox", id: "sweep", checked: phone.sweeping(), onchange: () => sweepOn(box.checked) });
   box.setAttribute("role", "switch");
   return [el("header", { className: "field welcome" }, el("div", { className: "top" }, el("strong", { textContent: "Syllabell" }), button("Done", () => { settings = sure = false; draw(); }, "")), el("h1", { textContent: "Settings" })),
     el("section", {}, el("h2", { textContent: "Background check" }), el("label", { className: "switch", htmlFor: "sweep" }, el("span", {}, el("strong", { textContent: "Check every 6 hours" }), el("span", { textContent: "Your phone picks the exact time. You'll hear about new files, assignments and messages." })), box),
       el("p", { className: "soft", style: "margin-top:12px", textContent: "If your school signs you out, you'll get one notification asking you to sign in again." })),
+    calendarPart(),
     el("section", {}, el("h2", { textContent: state.name }), el("p", { className: "soft", textContent: sure ? "This deletes your saved deadlines from this phone and signs you out here." : new URL(state.root).host }),
       button(sure ? "Yes, forget everything" : "Change school", () => { if (sure) return forget(); sure = true; draw(); }, sure ? "quiet sure" : "quiet"))];
 }
@@ -80,6 +102,9 @@ function main() {
     strip(due), ...(next ? [button("Open it", () => phone.open(next.url))] : []))];
   if (signIn) out.push(el("div", { className: "note" }, el("strong", { textContent: "Your school signed you out" }), el("p", { textContent: "These are the deadlines from your last check." }), button("Sign in again", () => check(true))));
   if (notice || state.problem) out.push(el("p", { className: "note", textContent: notice || state.problem }));
+  if (!phone.sweeping() && !state.offered) out.push(el("div", { className: "note" }, el("strong", { textContent: "Want to know when something's uploaded?" }),
+    el("p", { textContent: "Syllabell can check about every 6 hours and tell you what's new." }),
+    button("Turn it on", () => { state.offered = true; save(); sweepOn(true); draw(); }), button("Not now", () => { state.offered = true; save(); draw(); }, "quiet")));
   if (due.length > 1) out.push(el("section", {}, el("h2", { textContent: "After that" }), el("ul", {}, ...due.slice(1).map(d => el("li", {}, tint(el("button", { className: "row", onclick: () => phone.open(d.url) },
     el("span", { className: "date" }, show(d.when, { month: "short" }), el("b", { textContent: new Date(d.when * 1000).getDate() })), el("span", {}, el("strong", { textContent: d.title }), el("span", { textContent: [d.course, show(d.when, { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(/[ \u202f](?=[AP]M)/i, "\u00a0")].filter(Boolean).join(", ") })),
     el("b", { textContent: left(d.when), className: d.when - now < 172800 ? "late" : "" })), d.course))))));
