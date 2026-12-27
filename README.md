@@ -78,7 +78,7 @@ The tests run the whole program against a pretend Moodle. On Linux, the app and 
 
 ```
 python3 -m unittest discover tests
-node --test tests/core.test.js
+node --test tests/core.test.js tests/check.test.js
 ```
 
 ## License

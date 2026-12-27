@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python -m unittest discover tests
-      - run: node --test tests/core.test.js
+      - run: node --test tests/core.test.js tests/check.test.js
       - run: pip install pyinstaller
       - run: pyinstaller --onefile --name syllabell syllabell.py
       - run: ./dist/${{ matrix.file }} --version
