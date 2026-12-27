@@ -19,7 +19,12 @@ final class Reader {
 
     /** done gets the answer as a quoted script string, or null if the site took too long. */
     static void read(WebView page, String root, BooleanSupplier wanted, Consumer<String> done) {
-        page.evaluateJavascript(asset(page.getContext(), "core.js") + "\n" + asset(page.getContext(), "collect.js"), null);
+        String want = "{}";
+        try {
+            org.json.JSONObject w = new org.json.JSONObject(page.getContext().getSharedPreferences("syllabell", Context.MODE_PRIVATE).getString("state", "{}")).optJSONObject("want");
+            if (w != null) want = w.toString();
+        } catch (org.json.JSONException e) { /* nothing chosen yet */ }
+        page.evaluateJavascript("globalThis.syllabellWant = " + want + ";\n" + asset(page.getContext(), "core.js") + "\n" + asset(page.getContext(), "collect.js"), null);
         poll(page, root, wanted, done, System.currentTimeMillis() + GIVE_UP);
     }
 

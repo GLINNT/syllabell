@@ -32,6 +32,18 @@ function courseName(text) {
   return m ? `${m[1]} ${m[2]} ${PARTS[m[3]] ?? m[3].toLowerCase()} ${Number(m[4])}` : name;
 }
 
+// Is this course on now, coming up, or over? York writes the school year and term in the code:
+// F is fall, W winter, Y both, S summer. Winter belongs to the school year that began in the fall,
+// but if Moodle's own start date is closer to the other January, that one wins.
+function whenIs(text, start, now, fallback) {
+  const m = /^(\d{4})_[A-Z]{2}_[A-Z]+_([FWYS])\w?_\d{4}_/.exec(plain(text));
+  if (!m) return fallback;
+  const y = Number(m[1]), at = (year, month, day) => Date.UTC(year, month - 1, day) / 1000;
+  const january = start && Math.abs(start - at(y, 1, 4)) < Math.abs(start - at(y + 1, 1, 4)) ? y : y + 1;
+  const [from, to] = { F: [at(y, 8, 25), at(y + 1, 1, 1)], W: [at(january - 1, 12, 15), at(january, 5, 5)], Y: [at(y, 8, 25), at(y + 1, 5, 5)], S: [at(y, 4, 25), at(y, 9, 1)] }[m[2]];
+  return now < from ? "soon" : now < to ? "now" : "past";
+}
+
 // Only keep links that go to the school's own Moodle.
 function ownLink(url, root) {
   try {
@@ -58,7 +70,7 @@ function update(old, found, now) {
     seen[group] = [...new Set([...(before ?? []), ...items.map(i => i.id)])];
   }
   return { state: { ...old, seen, due: found.due ?? old.due ?? [], news: [...fresh, ...(old.news ?? [])].slice(0, 100),
-    checked: now, problem: found.problem ?? "", ...(found.courses ? { courses: found.courses, closed: found.closed ?? [] } : {}) }, fresh };
+    checked: now, problem: found.problem ?? "", ...(found.courses ? { courses: found.courses, closed: found.closed ?? [], older: found.older ?? [] } : {}) }, fresh };
 }
 
 // Due in the next day and not mentioned yet. A moved date is mentioned again.
@@ -67,4 +79,4 @@ function reminders(state, now) {
   return (state.due ?? []).filter(d => d.when > now && d.when - now <= DAY && !told.has(`${d.id}@${d.when}`));
 }
 
-if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, ownLink, courseItems, update, reminders };
+if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, whenIs, ownLink, courseItems, update, reminders };

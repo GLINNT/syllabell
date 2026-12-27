@@ -47,3 +47,13 @@ test("York's long course codes become short names, others stay as they are", () 
   assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_TUTR_01"), "EECS 2001 tutorial 1");
   assert.equal(courseName("BIO &amp; me"), "BIO & me"); assert.equal(courseName(undefined), "");
 });
+
+test("York's terms: over, on now, or coming up", () => {
+  const { whenIs } = require("../browser/core.js"), at = d => Date.parse(d) / 1000, c = (y, t) => `${y}_LE_EECS_${t}_2031__3_A_EN_A_LECT_01`;
+  const is = (code, day, start = 0) => whenIs(code, start, at(day), "other");
+  assert.equal(is(c(2026, "F"), "2026-12-26"), "now"); assert.equal(is(c(2026, "F"), "2027-01-05"), "past");
+  assert.equal(is(c(2026, "W"), "2026-11-20"), "soon"); assert.equal(is(c(2026, "W"), "2026-12-26"), "now"); assert.equal(is(c(2026, "W"), "2027-05-10"), "past");
+  assert.equal(is(c(2025, "W"), "2026-12-26"), "past"); assert.equal(is(c(2025, "F"), "2026-12-26"), "past");
+  assert.equal(is(c(2027, "W"), "2026-12-26", at("2027-01-04")), "now"); // if York names winter by its own year
+  assert.equal(is(c(2026, "Y"), "2027-02-01"), "now"); assert.equal(is(c(2026, "S1"), "2026-12-26"), "past"); assert.equal(is("BIO 101", "2026-12-26"), "other");
+});

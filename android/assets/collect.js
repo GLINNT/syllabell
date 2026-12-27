@@ -28,26 +28,31 @@
     return first.data;
   }
 
-  const groups = {}, missed = [], closed = [], courses = [];
+  const groups = {}, missed = [], closed = [], courses = [], older = [], now = Math.floor(Date.now() / 1000);
+  const want = globalThis.syllabellWant ?? {}; // what you chose to hide or show, by course number
   try {
-    const list = await ask("core_course_get_enrolled_courses_by_timeline_classification",
-      { offset: 0, limit: 0, classification: "inprogress", sort: "fullname" });
-    for (const c of list.courses.slice(0, 40)) {
-      const course = { id: c.id, name: courseName(c.shortname || c.fullname) };
-      try {
-        const items = groups[`c${c.id}`] = courseItems(course, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root);
-        courses.push({ name: course.name, items: items.length, list: items.slice(-150).map(i => ({ id: i.id, title: i.title, kind: i.kind, url: i.url })), url: ownLink(`${config.root}/course/view.php?id=${c.id}`, config.root) });
-      }
-      catch (e) { if (e.signedOut && !e.closed) throw e; (e.closed ? closed : missed).push(course.name); }
+    const found = new Map();
+    for (const [classification, when] of [["inprogress", "now"], ["future", "soon"]]) {
+      const list = await ask("core_course_get_enrolled_courses_by_timeline_classification", { offset: 0, limit: 0, classification, sort: "fullname" });
+      for (const c of list.courses) if (!found.has(c.id)) found.set(c.id, { id: c.id, name: courseName(c.shortname || c.fullname), when: whenIs(c.shortname, c.startdate, now, when) });
     }
-    if (!courses.length) missed.push("any current courses");
+    const all = [...found.values()], skip = c => want[c.id] ? want[c.id] === "hide" : c.when === "past";
+    older.push(...all.filter(skip));
+    for (const c of all.filter(c => !skip(c)).slice(0, 40)) {
+      try {
+        const items = groups[`c${c.id}`] = courseItems(c, JSON.parse(await ask("core_courseformat_get_state", { courseid: c.id })), config.root);
+        courses.push({ ...c, items: items.length, list: items.slice(-150).map(i => ({ id: i.id, title: i.title, kind: i.kind, url: i.url })), url: ownLink(`${config.root}/course/view.php?id=${c.id}`, config.root) });
+      }
+      catch (e) { if (e.signedOut && !e.closed) throw e; if (e.closed) closed.push(c); else missed.push(c.name); }
+    }
+    if (!courses.length && !older.length) missed.push("any current courses");
     let due;
     try {
-      const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: Math.floor(Date.now() / 1000) });
-      due = r.events.map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
+      const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now });
+      due = r.events.filter(e => !older.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
     } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
-    globalThis.syllabellResult = JSON.stringify({ root: config.root, groups, due, courses, closed, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" });
+    globalThis.syllabellResult = JSON.stringify({ root: config.root, groups, due, courses, closed, older, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" });
   } catch (e) {
     globalThis.syllabellResult = e.signedOut ? "signedOut" : JSON.stringify({ error: e.message });
   }

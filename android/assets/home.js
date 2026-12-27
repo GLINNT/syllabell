@@ -1,7 +1,7 @@
 "use strict";
 const app = document.getElementById("app");
 const COLOURS = ["#8fd8ff", "#ffb3c7", "#cdbcff", "#ffc48a", "#b6e88f", "#a9c1ff", "#f3b0f5", "#ffe07a"];
-let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false, calendars = null, calendarNote = "", inside = "", reading = "";
+let state = JSON.parse(phone.load() || "{}"), busy = false, notice = "", signIn = false, settings = false, sure = false, calendars = null, calendarNote = "", inside = "", reading = "", showOld = false;
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const button = (text, onclick, className = "key") => el("button", { textContent: text, onclick, className });
@@ -69,10 +69,19 @@ function itemCard(i, course, side) {
   return el("li", { className: "item" }, tint(el("button", { className: "row new", onclick: () => phone.open(i.url) }, el("i"), el("span", {}, el("strong", { textContent: i.title }),
     el("span", { textContent: [side ? course : "", i.kind].filter(Boolean).join(", ") })), el("span", { className: "soft", textContent: side ?? "" })), course), ...whatsInIt(i));
 }
+// Hidden courses aren't checked at all. Showing one again starts fresh, so it doesn't call everything new.
+function choice(c, what) {
+  state.want = { ...(state.want ?? {}), [c.id]: what };
+  if (what === "hide") {
+    state.courses = state.courses.filter(x => x.id !== c.id); state.older = [...(state.older ?? []), { id: c.id, name: c.name, when: c.when }];
+    state.news = (state.news ?? []).filter(n => n.course !== c.name); state.due = (state.due ?? []).filter(d => d.course !== c.name);
+  } else { delete state.seen?.[`c${c.id}`]; state.older = state.older.filter(x => x.id !== c.id); }
+  inside = ""; save(); scrollTo(0, 0); if (what === "show") check(false); else draw();
+}
 function coursePage(c) {
   return [el("header", { className: "field welcome" }, el("div", { className: "top" }, el("strong", { textContent: "Syllabell" }), button("Back", () => { inside = ""; draw(); scrollTo(0, 0); }, "")), el("h1", { textContent: c.name }),
     el("p", { textContent: "Asking what's in a file opens it on your school's site, so it counts as viewed." }), button("Open the course", () => phone.open(c.url))),
-    el("section", {}, el("ul", {}, ...[...(c.list ?? [])].reverse().map(i => itemCard(i, c.name))))];
+    el("section", {}, el("ul", {}, ...[...(c.list ?? [])].reverse().map(i => itemCard(i, c.name))), ...(c.id ? [button("Hide this course", () => choice(c, "hide"), "quiet")] : []))];
 }
 
 function gotCalendars(list) { // called by the app
@@ -136,9 +145,15 @@ function main() {
     el("b", { textContent: left(d.when), className: d.when - now < 172800 ? "late" : "" })), d.course))))));
   out.push(el("section", {}, el("h2", { textContent: "New in your courses" }), news.length ? el("ul", {}, ...news.map(n => itemCard(n, n.course, ago(n.found))))
     : el("p", { className: "soft", textContent: "Nothing yet. New files, assignments and messages will show up here." })));
-  if (state.courses?.length) out.push(el("section", {}, el("h2", { textContent: "Your courses" }),
-    el("ul", {}, ...state.courses.map(c => el("li", {}, tint(el("button", { className: "row new", onclick: () => { inside = c.name; draw(); scrollTo(0, 0); } }, el("i"), el("span", {}, el("strong", { textContent: c.name }), el("span", { textContent: count(c.items, "item") }))), c.name)))),
-    ...(state.closed?.length ? [el("p", { className: "soft", style: "margin-top:12px", textContent: `Not open to you on your school's site: ${state.closed.join(", ")}.` })] : [])));
+  const mine = state.courses ?? [], shut = state.closed ?? [], old = state.older ?? [], isSoon = c => c.when === "soon";
+  const cards = list => el("ul", {}, ...list.map(c => el("li", {}, tint(el("button", { className: "row new", onclick: () => { inside = c.name; draw(); scrollTo(0, 0); } }, el("i"), el("span", {}, el("strong", { textContent: c.name }), el("span", { textContent: count(c.items, "item") }))), c.name))));
+  const on = mine.filter(c => !isSoon(c)), soon = mine.filter(isSoon), notYet = shut.filter(isSoon);
+  if (on.length) out.push(el("section", {}, el("h2", { textContent: "Your courses" }), cards(on)));
+  if (soon.length || notYet.length) out.push(el("section", {}, el("h2", { textContent: "Coming up" }), cards(soon),
+    ...(notYet.length ? [el("p", { className: "soft", textContent: `Not open yet: ${notYet.map(c => c.name).join(", ")}.` })] : [])));
+  const away = [...old, ...shut.filter(c => c.when && !isSoon(c)).map(c => ({ ...c, shut: true }))];
+  if (away.length) out.push(el("section", {}, button(showOld ? "Hide the old ones" : `Older, hidden or closed (${away.length})`, () => { showOld = !showOld; draw(); }, "quiet"),
+    ...(showOld ? [el("ul", { style: "margin-top:12px" }, ...away.map(c => el("li", { className: "away" }, el("span", { textContent: c.name }), c.shut ? el("span", { className: "soft", textContent: "Closed by your school" }) : button("Show", () => choice(c, "show"), "ask"))))] : [])));
   out.push(el("section", {}, el("p", { className: "soft", textContent: busy ? "Checking your courses now" : `Checked ${ago(state.checked)}` }), ...(busy || signIn ? [] : [button("Check now", () => check(false), "quiet")])));
   return out;
 }

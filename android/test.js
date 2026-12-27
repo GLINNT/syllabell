@@ -5,9 +5,9 @@ const read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
 const CORE = read("../browser/core.js");
 const PAGE = 'var M={};M.cfg={"wwwroot":"https:\\/\\/moodle.test","sesskey":"abc","userId":56};';
 
-async function collect(answers, { script = PAGE, origin = "https://moodle.test", links = ["https://moodle.test/login/logout.php?sesskey=abc"] } = {}) {
+async function collect(answers, { want = {}, script = PAGE, origin = "https://moodle.test", links = ["https://moodle.test/login/logout.php?sesskey=abc"] } = {}) {
   const asked = [];
-  const c = vm.createContext({ document: { scripts: [{ text: script }], links: links.map(href => ({ href })) }, location: { origin }, URL, Date, JSON,
+  const c = vm.createContext({ syllabellWant: want, document: { scripts: [{ text: script }], links: links.map(href => ({ href })) }, location: { origin }, URL, Date, JSON,
     fetch: async (url, o) => { const { methodname } = JSON.parse(o.body)[0]; asked.push(url); return { json: async () => [answers[methodname]] }; } });
   vm.runInContext(CORE + "\n" + read("assets/collect.js"), c);
   await new Promise(r => setTimeout(r, 30));
@@ -31,7 +31,7 @@ test("says when you're signed out", async () => {
 test("one closed course doesn't look like being signed out", async () => {
   const closed = { error: true, exception: { errorcode: "requireloginerror", message: "Course or activity not accessible." } };
   const r = JSON.parse((await collect({ ...good, core_courseformat_get_state: closed })).result);
-  assert.equal(r.closed[0], "EECS & more"); assert.match(r.problem, /any current courses/); assert.equal(r.due.length, 1); assert.equal(Object.keys(r.groups).length, 0);
+  assert.equal(r.closed[0].name, "EECS & more"); assert.match(r.problem, /any current courses/); assert.equal(r.due.length, 1); assert.equal(Object.keys(r.groups).length, 0);
 });
 test("a guest is not 'all clear'", async () => {
   for (const o of [{ script: PAGE.replace("56", "1") }, { script: PAGE.replace("56", "0") }, { script: PAGE.replace(',"userId":56', ""), links: ["https://moodle.test/login/index.php"] }]) {
@@ -69,4 +69,10 @@ test("one notification sums it up, test prep first", () => {
   assert.equal(say([i("Latest notes", a), i("Lab 2", a)]).title, "2 new things in EECS 2021");
   assert.equal(say([1, 2, 3, 4, 5].map(n => i(`W${n}`, a)).concat(i("X", "EECS 2030 lab 1"))).text, "EECS 2021: W1, W2, W3 and 2 more\nEECS 2030: X");
   const text = say([], [{ title: "Lab 9", course: a, when: 1799470740, moved: false }]).text; assert.match(text, /^EECS 2021: Lab 9 is due Fri.*Jan.* 8.*11:59/);
+});
+
+test("a hidden course isn't read, and neither are its due dates", async () => {
+  const more = { ...good, core_calendar_get_action_events_by_timesort: { data: { events: [{ id: 9, name: "x", timesort: 2e9, url: "", course: { id: 7, shortname: "EECS" } }] } } };
+  const r = JSON.parse((await collect(more, { want: { 7: "hide" } })).result);
+  assert.equal(r.courses.length, 0); assert.equal(r.older[0].id, 7); assert.equal(r.due.length, 0); assert.equal(r.problem, "");
 });

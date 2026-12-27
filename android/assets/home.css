@@ -32,3 +32,4 @@ label.for{display:block;margin-top:20px;font-weight:600;color:#fff}
 
 .pick{margin-bottom:8px;overflow-wrap:anywhere}.note .quiet{margin-top:8px}
 .item{background:var(--card);border-radius:18px;margin-bottom:8px}.item .row{margin:0}.ask{min-height:48px;padding:0 16px 8px 38px;color:var(--key);font-weight:700}.about{padding:0 16px 14px 38px;white-space:pre-line;overflow-wrap:anywhere}.about.small{font-size:14px;margin-top:-6px}
+.away{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere}.away .ask{padding:0 0 0 12px;flex:none}
