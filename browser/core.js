@@ -28,7 +28,7 @@ function plain(text) {
 // York's course codes are long: 2026_LE_EECS_F_2001__3_C_EN_A_LECT_01 is the EECS 2001 lecture page.
 const PARTS = { LECT: "lecture", LAB: "lab", TUTR: "tutorial", SEMR: "seminar" };
 function courseName(text) {
-  const name = plain(text), m = /^\d{4}_[A-Z]{2}_([A-Z]+)_[A-Z]\w?_(\d{4})_+[\d.]+_[A-Z]+_[A-Z]{2}_[A-Z]_([A-Z]+)_(\d+)/.exec(name);
+  const name = plain(text), m = /^\d{4}_[A-Z]{2}_([A-Z]+)_[A-Z]\w?_(\d{4})_+[\d.]+_[A-Z]+(?:_MERGED)?_[A-Z]{2}_[A-Z]_([A-Z]+)_(\d+)/.exec(name);
   return m ? `${m[1]} ${m[2]} ${PARTS[m[3]] ?? m[3].toLowerCase()} ${Number(m[4])}` : name;
 }
 

@@ -45,6 +45,7 @@ test("York's long course codes become short names, others stay as they are", () 
   assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_LECT_01"), "EECS 2001 lecture 1");
   assert.equal(courseName("2026_LE_EECS_F_2021__4_A_EN_A_LAB_01"), "EECS 2021 lab 1");
   assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_TUTR_01"), "EECS 2001 tutorial 1");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_BC_MERGED_EN_A_LECT_01"), "EECS 2001 lecture 1");
   assert.equal(courseName("BIO &amp; me"), "BIO & me"); assert.equal(courseName(undefined), "");
 });
 
