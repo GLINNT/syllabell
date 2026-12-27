@@ -13,7 +13,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function left(s) { const m = (s - Date.now() / 1000) / 60; return m < 60 ? count(Math.max(1, Math.floor(m)), "min") : m < 2880 ? count(Math.floor(m / 60), "hour") : count(Math.floor(m / 1440), "day"); }
 function whenText(s) { const n = daysAway(s), t = show(s, { hour: "numeric", minute: "2-digit" }); return n === 0 ? `Today, ${t}` : n === 1 ? `Tomorrow, ${t}` : `${show(s, { weekday: "short", month: "short", day: "numeric" })}, ${t}`; }
 // Each course keeps one colour everywhere, in the order the app first met it.
-function colour(course) { const all = [...new Set([...(state.due ?? []), ...(state.news ?? [])].map(i => i.course).filter(Boolean))].sort(); return COLOURS[Math.max(0, all.indexOf(course)) % COLOURS.length]; }
+function colour(course) { const all = [...new Set([...(state.due ?? []), ...(state.news ?? []), ...(state.courses ?? []).map(c => ({ course: c.name }))].map(i => i.course).filter(Boolean))].sort(); return COLOURS[Math.max(0, all.indexOf(course)) % COLOURS.length]; }
 function tint(e, course) { e.style.setProperty("--c", colour(course)); return e; }
 const save = () => phone.save(JSON.stringify(state));
 
@@ -85,6 +85,9 @@ function main() {
     el("b", { textContent: left(d.when), className: d.when - now < 172800 ? "late" : "" })), d.course))))));
   out.push(el("section", {}, el("h2", { textContent: "New in your courses" }), news.length ? el("ul", {}, ...news.map(n => el("li", {}, tint(el("button", { className: "row new", onclick: () => phone.open(n.url) }, el("i"), el("span", {}, el("strong", { textContent: n.title }), el("span", { textContent: [n.course, n.kind].filter(Boolean).join(", ") })), el("span", { className: "soft", textContent: ago(n.found) })), n.course))))
     : el("p", { className: "soft", textContent: "Nothing yet. New files, assignments and messages will show up here." })));
+  if (state.courses?.length) out.push(el("section", {}, el("h2", { textContent: "Your courses" }),
+    el("ul", {}, ...state.courses.map(c => el("li", {}, tint(el("button", { className: "row new", onclick: () => phone.open(c.url) }, el("i"), el("span", {}, el("strong", { textContent: c.name }), el("span", { textContent: count(c.items, "item") }))), c.name)))),
+    ...(state.closed?.length ? [el("p", { className: "soft", style: "margin-top:12px", textContent: `Not open to you on your school's site: ${state.closed.join(", ")}.` })] : [])));
   out.push(el("section", {}, el("p", { className: "soft", textContent: busy ? "Checking your courses now" : `Checked ${ago(state.checked)}` }), ...(busy || signIn ? [] : [button("Check now", () => check(false), "quiet")])));
   return out;
 }

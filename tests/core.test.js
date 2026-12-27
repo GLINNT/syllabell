@@ -39,3 +39,11 @@ test("a guest or signed-out page is a visitor, a signed-in one isn't", () => {
   assert.equal(visitor('"userId":1,', login), true); assert.equal(visitor('"userId":0,', []), true); assert.equal(visitor("", login), true);
   assert.equal(visitor('"userId":56,', out), false); assert.equal(visitor('"userId":56,', login), false); assert.equal(visitor("", out), false); assert.equal(visitor("", []), false);
 });
+
+test("York's long course codes become short names, others stay as they are", () => {
+  const { courseName } = require("../browser/core.js");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_LECT_01"), "EECS 2001 lecture 1");
+  assert.equal(courseName("2026_LE_EECS_F_2021__4_A_EN_A_LAB_01"), "EECS 2021 lab 1");
+  assert.equal(courseName("2026_LE_EECS_F_2001__3_C_EN_A_TUTR_01"), "EECS 2001 tutorial 1");
+  assert.equal(courseName("BIO &amp; me"), "BIO & me"); assert.equal(courseName(undefined), "");
+});

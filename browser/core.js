@@ -25,6 +25,13 @@ function plain(text) {
     (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " })[e] ?? "'").trim();
 }
 
+// York's course codes are long: 2026_LE_EECS_F_2001__3_C_EN_A_LECT_01 is the EECS 2001 lecture page.
+const PARTS = { LECT: "lecture", LAB: "lab", TUTR: "tutorial", SEMR: "seminar" };
+function courseName(text) {
+  const name = plain(text), m = /^\d{4}_[A-Z]{2}_([A-Z]+)_[A-Z]\w?_(\d{4})_+[\d.]+_[A-Z]+_[A-Z]{2}_[A-Z]_([A-Z]+)_(\d+)/.exec(name);
+  return m ? `${m[1]} ${m[2]} ${PARTS[m[3]] ?? m[3].toLowerCase()} ${Number(m[4])}` : name;
+}
+
 // Only keep links that go to the school's own Moodle.
 function ownLink(url, root) {
   try {
@@ -51,7 +58,7 @@ function update(old, found, now) {
     seen[group] = [...new Set([...(before ?? []), ...items.map(i => i.id)])];
   }
   return { state: { ...old, seen, due: found.due ?? old.due ?? [], news: [...fresh, ...(old.news ?? [])].slice(0, 100),
-    checked: now, problem: found.problem ?? "" }, fresh };
+    checked: now, problem: found.problem ?? "", ...(found.courses ? { courses: found.courses, closed: found.closed ?? [] } : {}) }, fresh };
 }
 
 // Due in the next day and not mentioned yet. A moved date is mentioned again.
@@ -60,4 +67,4 @@ function reminders(state, now) {
   return (state.due ?? []).filter(d => d.when > now && d.when - now <= DAY && !told.has(`${d.id}@${d.when}`));
 }
 
-if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, ownLink, courseItems, update, reminders };
+if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, ownLink, courseItems, update, reminders };

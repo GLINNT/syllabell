@@ -21,7 +21,7 @@ const good = {
 test("reads courses and due dates, and keeps links on the school's site", async () => {
   const { result, asked } = await collect(good), r = JSON.parse(result);
   assert.equal(r.groups.c7[0].title, "Lab 1"); assert.equal(r.groups.c7[0].course, "EECS & more");
-  assert.equal(r.due[0].url, "https://moodle.test"); assert.equal(r.problem, "");
+  assert.equal(r.due[0].url, "https://moodle.test"); assert.equal(r.problem, ""); assert.equal(r.courses[0].items, 1);
   assert.ok(asked.every(u => u.startsWith("https://moodle.test/lib/ajax/service.php")));
 });
 test("says when you're signed out", async () => {
@@ -31,7 +31,7 @@ test("says when you're signed out", async () => {
 test("one closed course doesn't look like being signed out", async () => {
   const closed = { error: true, exception: { errorcode: "requireloginerror", message: "Course or activity not accessible." } };
   const r = JSON.parse((await collect({ ...good, core_courseformat_get_state: closed })).result);
-  assert.match(r.problem, /EECS & more/); assert.equal(r.due.length, 1); assert.equal(Object.keys(r.groups).length, 0);
+  assert.equal(r.closed[0], "EECS & more"); assert.match(r.problem, /any current courses/); assert.equal(r.due.length, 1); assert.equal(Object.keys(r.groups).length, 0);
 });
 test("a guest is not 'all clear'", async () => {
   for (const o of [{ script: PAGE.replace("56", "1") }, { script: PAGE.replace("56", "0") }, { script: PAGE.replace(',"userId":56', ""), links: ["https://moodle.test/login/index.php"] }]) {
