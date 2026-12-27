@@ -79,6 +79,9 @@ function reminders(state, now) {
   return (state.due ?? []).filter(d => d.when > now && d.when - now <= DAY && !told.has(`${d.id}@${d.when}`));
 }
 
+// Due at exactly 12:00 AM is shown as 11:59 PM, so nobody reads it as the end of the wrong day.
+function dueShown(s, zone) { return /^(00|24):00$/.test(new Date(s * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone })) ? s - 60 : s; }
+
 // What a file covers, from its own slide titles and headings, plus lines about marks, tests and dates.
 function outline(text) {
   const pages = text.split("\u0001").map(p => p.split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean)).filter(p => p.length), all = pages.flat();
@@ -93,4 +96,4 @@ function outline(text) {
   return { topics, watch };
 }
 
-if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, whenIs, outline, ownLink, courseItems, update, reminders };
+if (typeof module !== "undefined") module.exports = { readConfig, visitor, plain, courseName, whenIs, outline, ownLink, courseItems, update, reminders, dueShown };

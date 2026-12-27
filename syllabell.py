@@ -11,7 +11,7 @@ import argparse, base64, binascii, hashlib, html, http.client, json, os, platfor
 import subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 USER_AGENT = f"syllabell/{VERSION}"
 ADDON = "If your school blocks this app, use the browser add-on: https://github.com/GLINNT/syllabell#browser-add-on"
 MAX_FILE = 100 * 1024 * 1024
@@ -233,6 +233,8 @@ def read_dates(m: Moodle, cs: list[dict], old: dict) -> dict:
 
 def nice_time(ts: float) -> str:
     t = time.localtime(ts)
+    if t.tm_hour == t.tm_min == 0:  # due at 12:00 AM means the night before
+        t = time.localtime(ts - 60)
     return f"{time.strftime('%a %b', t)} {t.tm_mday}, {t.tm_hour % 12 or 12}:{t.tm_min:02d} {'AM' if t.tm_hour < 12 else 'PM'}"
 
 
