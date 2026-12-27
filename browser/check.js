@@ -43,8 +43,7 @@ if (!globalThis.syllabellReady) {
     if (closed.length && closed.length === on.length) missed.push("any current courses"); // one or two closed ones are normal
     let due;
     try {
-      const r = await ask("core_calendar_get_action_events_by_timesort", { limitnum: 50, timesortfrom: now });
-      due = r.events.filter(e => !over.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
+      due = (await dueEvents(ask, now)).filter(e => !over.some(c => c.id === e.course?.id)).map(e => ({ id: e.id, title: plain(e.activityname || e.name), course: courseName(e.course?.shortname),
         when: e.timesort, url: ownLink(e.url, config.root) }));
     } catch (e) { if (e.signedOut && !e.closed) throw e; missed.push("due dates"); }
     try {
@@ -52,7 +51,7 @@ if (!globalThis.syllabellReady) {
       groups.messages = r.notifications.map(n => ({ id: `n${n.id}`, title: plain(n.subject), kind: "message", course: "",
         url: ownLink(n.contexturl || config.root, config.root) }));
     } catch (e) { if (e.signedOut && !e.closed) throw e; } // some schools turn this off
-    return { groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
+    return { root: config.root, groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
   }
 
   // One check at a time, even with several Moodle tabs open.

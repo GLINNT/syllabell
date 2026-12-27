@@ -11,7 +11,7 @@ import argparse, base64, binascii, hashlib, html, http.client, json, os, platfor
 import subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from pathlib import Path
 
-VERSION = "0.3.5"
+VERSION = "0.3.6"
 USER_AGENT = f"syllabell/{VERSION}"
 ADDON = "If your school blocks this app, use the browser add-on: https://github.com/GLINNT/syllabell#browser-add-on"
 MAX_FILE = 100 * 1024 * 1024
