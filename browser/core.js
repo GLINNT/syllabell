@@ -15,7 +15,7 @@ function readConfig(text) {
 // That must never be mistaken for "all clear". user is Moodle's number for you: 0 is nobody, 1 is the guest.
 function visitor(text, links) {
   const user = /"userId":"?(\d+)/.exec(text);
-  if (user && Number(user[1]) <= 1) return true;
+  if (user) return Number(user[1]) <= 1; // some schools have their own sign-out link, so the number decides
   const has = part => links.some(l => l.includes(part));
   return has("/login/index.php") && !has("/login/logout.php");
 }

@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private String root = "";
     private boolean wantCheck, browsing, sentToSignIn, badPage;
     private int round; // a new number makes older timers stop
+    private int page, finished; // which page is loading, and the last one that finished
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -65,7 +66,11 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !"https".equals(r.getUrl().getScheme());
             }
-            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { badPage = false; showAddress(url); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) {
+                badPage = false; showAddress(url);
+                int mine = round, here = ++page; // some pages never finish loading, so don't wait forever
+                ui.postDelayed(() -> { if (mine == round && here == page && finished != here) ready(school.getUrl()); }, 8000);
+            }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) { badPage = true; stopWith("Couldn't reach your school's site. Check your internet and try again."); }
             }
@@ -76,7 +81,8 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 showAddress(url);
-                if (wantCheck && !badPage && Reader.sameSite(url, root)) read(round);
+                finished = page;
+                ready(url);
             }
         });
 
@@ -129,6 +135,12 @@ public class MainActivity extends Activity {
         address.setText(host == null ? "" : host);
     }
 
+    private void ready(String url) {
+        if (!wantCheck || badPage || !Reader.sameSite(url, root)) return;
+        address.setText("Reading your courses");
+        read(round);
+    }
+
     private void closeSchool() {
         browsing = false;
         panel.setVisibility(View.INVISIBLE);
@@ -155,16 +167,22 @@ public class MainActivity extends Activity {
                     sentToSignIn = true;
                     String at = Uri.parse(school.getUrl()).getPath();
                     if (at == null || !at.contains("/login/")) school.loadUrl(root + "/login/index.php");
-                }
+                    else sayWhy();
+                } else sayWhy();
                 return;
             }
             wantCheck = false; round++;
-            if (answer == null) { tell("problem", "The school's site took too long. Try again."); return; }
+            if (answer == null) { stopWith("The school's site took too long. Try again."); return; }
             if (browsing) { browsing = false; panel.setVisibility(View.INVISIBLE); }
             CookieManager.getInstance().flush();
             saved.edit().remove("askedSignIn").apply();
             home.evaluateJavascript("fromSchool(" + answer + ")", null);
         });
+    }
+
+    /** Never leave someone looking at their school's page without saying what we're waiting for. */
+    private void sayWhy() {
+        school.evaluateJavascript("globalThis.syllabellWhy || ''", why -> address.setText("Not signed in yet: " + why.replace("\"", "")));
     }
 
     /** Something went wrong that isn't a sign-out: keep what's saved and say what happened. */

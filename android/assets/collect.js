@@ -6,7 +6,11 @@
   globalThis.syllabellBusy = true;
   globalThis.syllabellResult = "";
   const text = [...document.scripts].map(s => s.text).join("\n"), config = readConfig(text);
-  if (!config || visitor(text, [...document.links].map(a => a.href)) || new URL(config.root).origin !== location.origin) { globalThis.syllabellResult = "signedOut"; return; }
+  // Why we think nobody is signed in. Only a short reason, nothing about you.
+  const why = !config ? "no Moodle settings on this page" : visitor(text, [...document.links].map(a => a.href)) ? "the page says visitor"
+    : new URL(config.root).origin !== location.origin ? "different address" : "";
+  globalThis.syllabellWhy = why;
+  if (why) { globalThis.syllabellResult = "signedOut"; return; }
 
   async function ask(method, args) {
     const r = await fetch(`${config.root}/lib/ajax/service.php?sesskey=${config.key}&info=${method}`, {
@@ -17,6 +21,7 @@
     const first = Array.isArray(data) ? data[0] : data;
     if (first?.error) {
       const code = first.exception?.errorcode ?? first.errorcode ?? "";
+      if (/login|sesskey/i.test(code)) globalThis.syllabellWhy = `Moodle said ${code}`;
       throw Object.assign(new Error(first.exception?.message ?? "Moodle said no."), { signedOut: /login|sesskey/i.test(code) });
     }
     return first.data;
