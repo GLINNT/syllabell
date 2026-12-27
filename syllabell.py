@@ -233,6 +233,8 @@ def read_dates(m: Moodle, cs: list[dict], old: dict) -> dict:
 
 def nice_time(ts: float) -> str:
     t = time.localtime(ts)
+    if t.tm_hour == t.tm_min == 0:  # due at 12:00 AM means the night before
+        t = time.localtime(ts - 60)
     return f"{time.strftime('%a %b', t)} {t.tm_mday}, {t.tm_hour % 12 or 12}:{t.tm_min:02d} {'AM' if t.tm_hour < 12 else 'PM'}"
 
 

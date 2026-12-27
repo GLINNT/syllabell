@@ -69,6 +69,7 @@ test("one notification sums it up, test prep first", () => {
   assert.equal(say([i("Latest notes", a), i("Lab 2", a)]).title, "2 new things in EECS 2021");
   assert.equal(say([1, 2, 3, 4, 5].map(n => i(`W${n}`, a)).concat(i("X", "EECS 2030 lab 1"))).text, "EECS 2021: W1, W2, W3 and 2 more\nEECS 2030: X");
   const text = say([], [{ title: "Lab 9", course: a, when: 1799470740, moved: false }]).text; assert.match(text, /^EECS 2021: Lab 9 is due Fri.*Jan.* 8.*11:59/);
+  assert.match(say([], [{ title: "Lab 9", course: a, when: 1799470800, moved: false }]).text, /is due Fri.*Jan.* 8.*11:59/); // 12:00 AM on Saturday
 });
 
 test("a hidden course isn't read, and neither are its due dates", async () => {

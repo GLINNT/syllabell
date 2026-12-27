@@ -8,10 +8,10 @@ const button = (text, onclick, className = "key") => el("button", { textContent:
 const show = (s, o) => new Date(s * 1000).toLocaleString([], o);
 const ago = s => { const m = Math.round((Date.now() / 1000 - s) / 60); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? "yesterday" : `${Math.round(m / 1440)} days ago`; };
 const midnight = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
-const daysAway = s => Math.round((midnight(s * 1000) - midnight(Date.now())) / 864e5);
+const daysAway = s => Math.round((midnight(dueShown(s) * 1000) - midnight(Date.now())) / 864e5);
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function left(s) { const m = (s - Date.now() / 1000) / 60; return m < 60 ? count(Math.max(1, Math.floor(m)), "min") : m < 2880 ? count(Math.floor(m / 60), "hour") : count(Math.floor(m / 1440), "day"); }
-function whenText(s) { const n = daysAway(s), t = show(s, { hour: "numeric", minute: "2-digit" }); return n === 0 ? `Today, ${t}` : n === 1 ? `Tomorrow, ${t}` : `${show(s, { weekday: "short", month: "short", day: "numeric" })}, ${t}`; }
+function whenText(s) { const n = daysAway(s), at = dueShown(s), t = show(at, { hour: "numeric", minute: "2-digit" }); return n === 0 ? `Today, ${t}` : n === 1 ? `Tomorrow, ${t}` : `${show(at, { weekday: "short", month: "short", day: "numeric" })}, ${t}`; }
 // Each course keeps one colour everywhere, in the order the app first met it.
 function colour(course) { const all = [...new Set([...(state.due ?? []), ...(state.news ?? []), ...(state.courses ?? []).map(c => ({ course: c.name }))].map(i => i.course).filter(Boolean))].sort(); return COLOURS[Math.max(0, all.indexOf(course)) % COLOURS.length]; }
 function tint(e, course) { e.style.setProperty("--c", colour(course)); return e; }
@@ -157,7 +157,7 @@ function main() {
     el("p", { textContent: "Syllabell can check about every 6 hours and tell you what's new." }),
     button("Turn it on", () => { state.offered = true; save(); sweepOn(true); draw(); }), button("Not now", () => { state.offered = true; save(); draw(); }, "quiet")));
   if (due.length > 1) out.push(el("section", {}, el("h2", { textContent: "After that" }), el("ul", {}, ...due.slice(1).map(d => el("li", {}, tint(el("button", { className: "row", onclick: () => phone.open(d.url) },
-    el("span", { className: "date" }, show(d.when, { month: "short" }), el("b", { textContent: new Date(d.when * 1000).getDate() })), el("span", {}, el("strong", { textContent: d.title }), el("span", { textContent: [d.course, show(d.when, { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(/[ \u202f](?=[AP]M)/i, "\u00a0")].filter(Boolean).join(", ") })),
+    el("span", { className: "date" }, show(dueShown(d.when), { month: "short" }), el("b", { textContent: new Date(dueShown(d.when) * 1000).getDate() })), el("span", {}, el("strong", { textContent: d.title }), el("span", { textContent: [d.course, show(dueShown(d.when), { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(/[ \u202f](?=[AP]M)/i, "\u00a0")].filter(Boolean).join(", ") })),
     el("b", { textContent: left(d.when), className: d.when - now < 172800 ? "late" : "" })), d.course))))));
   out.push(el("section", {}, el("h2", { textContent: "New in your courses" }), news.length ? el("ul", {}, ...news.map(n => itemCard(n, n.course, ago(n.found))))
     : el("p", { className: "soft", textContent: "Nothing yet. New files, assignments and messages will show up here." })));

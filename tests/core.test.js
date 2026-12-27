@@ -67,3 +67,9 @@ test("what a file covers comes from its own headings", () => {
   assert.deepEqual([...doc.topics], ["Course Description", "Grading Scheme"]);
   assert.deepEqual([...outline("just a note").topics], []);
 });
+
+test("a 12:00 AM deadline is shown as 11:59 PM the night before", () => {
+  const { dueShown } = require("../browser/core.js"), at = iso => Date.parse(iso) / 1000, T = "America/Toronto";
+  assert.equal(dueShown(at("2027-01-23T05:00:00Z"), T), at("2027-01-23T04:59:00Z"));
+  for (const t of ["2027-01-23T04:59:00Z", "2027-01-23T05:01:00Z", "2027-01-23T17:00:00Z", "2027-01-23T00:00:00Z"]) assert.equal(dueShown(at(t), T), at(t), t);
+});

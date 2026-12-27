@@ -99,7 +99,7 @@ const at = Math.floor(Date.now() / 1000) + 45;
 await home(`state.due = [{ id: 1, title: "Reminder test A", course: "TEST1", when: ${at + 86400}, url: state.root }, { id: 2, title: "Reminder test B", course: "TEST2", when: ${at + 10800}, url: state.root }]; save(); draw()`);
 await sleep(1500); shot("8-deadlines"); assert.ok(!note().includes("Reminder test"), "a reminder came too early");
 adb("shell input keyevent HOME");
-for (const [title, text] of [["Reminder test A", "Due tomorrow, TEST1"], ["Reminder test B", "Due in 3 hours, TEST2"]]) {
+for (const [title, text] of [["Reminder test A", "Due in 24 hours, TEST1"], ["Reminder test B", "Due in 3 hours, TEST2"]]) {
   await until(`"${text}"`, async () => note().includes(title) && note().includes(text), 150); console.log("reminder:", title, "|", text, "|", Math.round(Date.now() / 1000 - at), "s after its time");
 }
 adb("shell cmd statusbar expand-notifications"); await sleep(4000); shot("9-reminders"); adb("shell cmd statusbar collapse");

@@ -13,7 +13,7 @@ function dueChanges(old, due, now) {
 function summary(fresh, dates, zone) {
   if (!fresh.length && !dates.length) return null;
   const day = s => new Date(s * 1000).toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: zone });
-  const dateLines = dates.slice(0, 5).map(d => `${d.title} ${d.moved ? "moved to" : "is due"} ${day(d.when)}`);
+  const dateLines = dates.slice(0, 5).map(d => `${d.title} ${d.moved ? "moved to" : "is due"} ${day(dueShown(d.when, zone))}`);
   const items = [...fresh].sort((a, b) => PREP.test(b.title) - PREP.test(a.title)), prep = items.filter(i => PREP.test(i.title));
   if (!items.length) return dates.length === 1
     ? { title: dates[0].moved ? "A due date moved" : "New due date", text: `${[shortCourse(dates[0].course), dateLines[0]].filter(Boolean).join(": ")}` }

@@ -53,7 +53,7 @@ public class Reminders extends BroadcastReceiver {
                     long at = d.getLong("when") - before;
                     if (at <= now || slot >= MOST) continue;
                     Intent i = new Intent(c, Reminders.class).putExtra("slot", slot)
-                        .putExtra("title", d.optString("title")).putExtra("text", (before > 10800 ? "Due tomorrow" : "Due in 3 hours") + ", " + d.optString("course"));
+                        .putExtra("title", d.optString("title")).putExtra("text", (before > 10800 ? "Due in 24 hours" : "Due in 3 hours") + ", " + d.optString("course"));
                     alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at * 1000,
                         PendingIntent.getBroadcast(c, slot++, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
                 }

@@ -38,7 +38,7 @@ async function draw() {
     if (s.problem) out.push(el("p", { className: "warn", textContent: s.problem }));
     const due = (s.due ?? []).filter(d => d.when > now).slice(0, 8), news = (s.news ?? []).slice(0, 15);
     if (s.checked) { // never say "Nothing due" before a check has worked
-      out.push(el("h2", { textContent: "Due next" }), due.length ? el("ul", {}, ...due.map(d => link(d, [d.course, day(d.when)].filter(Boolean).join(", "), left(d.when), d.when - now < 172800))) : el("p", { textContent: "Nothing due." }));
+      out.push(el("h2", { textContent: "Due next" }), due.length ? el("ul", {}, ...due.map(d => link(d, [d.course, day(dueShown(d.when))].filter(Boolean).join(", "), left(d.when), d.when - now < 172800))) : el("p", { textContent: "Nothing due." }));
       out.push(el("h2", { textContent: "New" }), news.length ? el("ul", {}, ...news.map(n => link(n, [n.course, n.kind, ago(n.found)].filter(Boolean).join(", ")))) : el("p", { textContent: "Nothing new since you turned it on." }));
     }
     const go = el("button", { textContent: "Check now" });
