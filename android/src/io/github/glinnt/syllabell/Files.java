@@ -5,18 +5,12 @@ import android.graphics.pdf.PdfRenderer;
 import android.graphics.pdf.content.PdfPageTextContent;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
-import com.google.mlkit.genai.common.FeatureStatus;
-import com.google.mlkit.genai.summarization.Summarization;
-import com.google.mlkit.genai.summarization.SummarizationRequest;
-import com.google.mlkit.genai.summarization.Summarizer;
-import com.google.mlkit.genai.summarization.SummarizerOptions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.TreeMap;
-import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.json.JSONException;
@@ -24,9 +18,10 @@ import org.json.JSONObject;
 
 /** Reads one file you asked about and says what's in it. All of it happens on this phone. Not for the main thread. */
 final class Files {
+    static final String PAGE = "\u0001"; // marks where a page or slide ends
     private static final int MOST_PAGES = 40, MOST_TEXT = 60_000, MOST_XML = 4_000_000;
 
-    /** {about, how, pages, part} or {error}. how is "ai" for a real summary, "start" for the first lines. */
+    /** {about, how, pages, part} or {error}. how is "ai" for a real summary, "start" for the text itself. */
     static JSONObject about(Context c, JSONObject got) throws JSONException {
         String text; int pages = 0;
         if (got.has("text")) text = got.getString("text");
@@ -44,11 +39,11 @@ final class Files {
         if (text.length() < 30) return error("There's no text in this one. It may be a scan or just pictures.");
         JSONObject out = new JSONObject().put("pages", pages);
         if (text.length() > 400) {
-            String summary = summary(c, text);
+            String summary = Ai.summary(c, text.replace(PAGE, "\n"));
             // The model reads about the first 3,000 words.
             if (summary != null) return out.put("how", "ai").put("about", summary).put("part", text.split("\\s+").length > 3000);
         }
-        return out.put("how", "start").put("about", text.length() > 400 ? text.substring(0, 400).trim() + "\u2026" : text);
+        return out.put("how", "start").put("about", text); // home.js turns this into a short outline
     }
 
     private static JSONObject error(String why) throws JSONException { return new JSONObject().put("error", why); }
@@ -59,7 +54,7 @@ final class Files {
         return true;
     }
 
-    @androidx.annotation.RequiresApi(35)
+    @android.annotation.TargetApi(35)
     private static String pdf(Context c, byte[] file, int[] count) throws IOException {
         File at = File.createTempFile("read", ".pdf", c.getCacheDir());
         try {
@@ -68,7 +63,7 @@ final class Files {
             try (PdfRenderer all = new PdfRenderer(ParcelFileDescriptor.open(at, ParcelFileDescriptor.MODE_READ_ONLY))) {
                 count[0] = all.getPageCount();
                 for (int i = 0; i < Math.min(MOST_PAGES, count[0]) && text.length() < MOST_TEXT; i++)
-                    try (PdfRenderer.Page page = all.openPage(i)) { for (PdfPageTextContent t : page.getTextContents()) text.append(t.getText()).append('\n'); }
+                    try (PdfRenderer.Page page = all.openPage(i)) { for (PdfPageTextContent t : page.getTextContents()) text.append(t.getText()).append('\n'); text.append(PAGE); }
             }
             return text.toString();
         } finally { at.delete(); }
@@ -88,23 +83,7 @@ final class Files {
                 if (slide) count[0]++;
             }
         }
-        String all = String.join("\n", parts.values());
+        String all = String.join("\n" + PAGE, parts.values());
         return all.length() > MOST_TEXT ? all.substring(0, MOST_TEXT) : all;
-    }
-
-    /** null when this phone has no built-in model, or it's busy. */
-    private static String summary(Context c, String text) {
-        Summarizer s = null;
-        try {
-            s = Summarization.getClient(SummarizerOptions.builder(c).setInputType(SummarizerOptions.InputType.ARTICLE)
-                .setOutputType(SummarizerOptions.OutputType.THREE_BULLETS).setLanguage(SummarizerOptions.Language.ENGLISH)
-                .setLongInputAutoTruncationEnabled(true).build());
-            if (s.checkFeatureStatus().get(20, TimeUnit.SECONDS) == FeatureStatus.UNAVAILABLE) return null;
-            // The first time, this also fetches the model, which can take a few minutes.
-            String said = s.runInference(SummarizationRequest.builder(text).build()).get(5, TimeUnit.MINUTES).getSummary();
-            return said == null || said.trim().isEmpty() ? null : said.trim();
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
-        catch (Exception e) { android.util.Log.w("Syllabell", "summary", e); return null; }
-        finally { if (s != null) s.close(); }
     }
 }

@@ -58,3 +58,12 @@ test("York's terms: over, on now, or coming up", () => {
   assert.equal(is(c(2027, "W"), "2026-12-26", at("2027-01-04")), "now"); // if York names winter by its own year
   assert.equal(is(c(2026, "Y"), "2027-02-01"), "now"); assert.equal(is(c(2026, "S1"), "2026-12-26"), "past"); assert.equal(is("BIO 101", "2026-12-26"), "other");
 });
+
+test("what a file covers comes from its own headings", () => {
+  const { outline } = require("../browser/core.js"), slide = (h, ...l) => ["EECS 2021 slides", h, ...l].join("\n");
+  const o = outline([slide("Memory Hierarchy", "fast and small"), slide("Cache Memory", "a"), slide("Cache Memory (cont'd)", "b"), slide("Contents"), slide("int x = 5;"), slide("• Virtual Memory", "The quiz on Oct 22 is worth 10%")].join("\n\u0001"));
+  assert.deepEqual([...o.topics], ["Memory Hierarchy", "Cache Memory", "Virtual Memory"]); assert.deepEqual([...o.watch], ["The quiz on Oct 22 is worth 10%"]);
+  const doc = outline(`1. Course Description\n${"words and more words here. ".repeat(20)}\n2.1 Grading Scheme\nlower case line\nContents ........ 4`);
+  assert.deepEqual([...doc.topics], ["Course Description", "Grading Scheme"]);
+  assert.deepEqual([...outline("just a note").topics], []);
+});

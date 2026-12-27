@@ -57,11 +57,20 @@ function whatsInIt(i) {
   if (reading === i.id) return [el("p", { className: "about soft", textContent: "Reading it. The first time can take a few minutes." })];
   if (!got) return [button("What's in it?", ask, "ask")];
   if (got.error) return [el("p", { className: "about", textContent: got.error === "signedOut" ? "Your school signed you out. Tap Check now to sign in, then try again." : got.error }), button("Try again", ask, "ask")];
-  const facts = [got.pages ? count(got.pages, "page") : "", got.how === "ai" ? "Written by the AI on your phone, so check anything important" : "The first lines", got.part ? "covers the first part only" : ""].filter(Boolean).join(". ");
-  return [el("p", { className: "about", textContent: got.about }), el("p", { className: "about soft small", textContent: `${facts}.` })];
+  const o = got.outline, start = !o?.topics.length && !o?.watch.length, line = (label, text) => el("p", { className: "about" }, el("strong", { textContent: label }), text);
+  const facts = [got.pages ? count(got.pages, "page") : "", got.how === "ai" ? "Written by the AI on your phone, so check anything important" : start ? "The first lines" : "Taken from its own headings", got.part ? "covers the first part only" : ""].filter(Boolean).join(". ");
+  return [...(got.about ? [el("p", { className: "about", textContent: got.about })] : []),
+    ...(o?.topics.length ? [line("Covers: ", o.topics.slice(0, 8).join(", ") + (o.topics.length > 8 ? `, and ${o.topics.length - 8} more` : ""))] : []),
+    ...(o?.watch ?? []).map(w => line("Look at: ", w)),
+    el("p", { className: "about soft small", textContent: `${facts}.` })];
 }
 function fromFile(id, got) { // called by the app
   if (reading === id) reading = "";
+  if (got.how === "start") { // the text itself: keep only a short outline of it
+    const o = outline(got.about), clean = got.about.replace(/\u0001/g, "").trim();
+    if (o.topics.length < 2) o.topics = [];
+    got = { ...got, outline: o, about: o.topics.length || o.watch.length ? "" : clean.length > 400 ? `${clean.slice(0, 400).trim()}\u2026` : clean };
+  }
   const all = Object.entries({ ...(state.about ?? {}), [id]: got }).slice(-60);
   state.about = Object.fromEntries(all); save(); draw();
 }

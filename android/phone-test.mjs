@@ -70,7 +70,7 @@ console.log("check files:", files.map(f => `${f.kind} ${f.title}`).join(" | "));
 for (const f of files) {
   await home(`phone.about(${JSON.stringify(f.id)}, ${JSON.stringify(f.url)})`);
   const got = JSON.parse(await until(`"${f.title}" to be read`, () => home(`state.about?.[${JSON.stringify(f.id)}] && JSON.stringify(state.about[${JSON.stringify(f.id)}])`), 110));
-  console.log("check read:", f.kind, f.title, "|", got.error ?? `${got.how}, ${got.pages} pages, ${got.about.slice(0, 90).replace(/\n/g, " / ")}`); assert.notEqual(got.error, "signedOut"); if (got.about) { readOne++; await home(`inside = ${JSON.stringify(f.course)}; draw()`); }
+  console.log("check read:", f.kind, f.title, "|", got.error ?? `${got.how}, ${got.pages} pages, ${(got.about || JSON.stringify(got.outline)).slice(0, 160).replace(/\n/g, " / ")}`); assert.notEqual(got.error, "signedOut"); if (got.about || got.outline) { readOne++; await home(`inside = ${JSON.stringify(f.course)}; draw()`); }
 }
 await sleep(800); shot("6d-course"); assert.ok(readOne, "no file could be read"); await home(`inside = ""; draw()`);
 

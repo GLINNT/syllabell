@@ -5,9 +5,9 @@ android {
     compileSdk 35
     defaultConfig { minSdk 26; targetSdk 35; versionCode number; versionName "0.1.$number" }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
-    sourceSets.main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res']; assets.srcDirs = ['out/assets'] }
+    sourceSets.main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src', project.hasProperty('ai') ? 'ai' : 'plain']; res.srcDirs = ['res']; assets.srcDirs = ['out/assets'] }
     buildDir = file('out/gradle')
     lint { abortOnError false; checkReleaseBuilds false }
 }
-// Summaries on the phone itself, on phones that have Google's built-in model. No account, no server.
-dependencies { implementation 'com.google.mlkit:genai-summarization:1.0.0-beta1' }
+// Only in the copy built with -Pai: summaries by the model built into some phones. See ai/.
+if (project.hasProperty('ai')) dependencies { implementation 'com.google.mlkit:genai-summarization:1.0.0-beta1' }
