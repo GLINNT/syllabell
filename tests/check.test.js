@@ -28,6 +28,13 @@ test("a closed course is skipped, and the rest is still read", async () => {
 test("if every course is closed, it says so instead of saying all clear", async () => {
   assert.match((await run(moodle({ shut: [7, 8] }))).problem, /any current courses/);
 });
+test("when every course was closed and one opens, you hear about it", async () => {
+  const slot = "site:https://moodle.test", before = await run(moodle({ shut: [7, 8] }));
+  assert.deepEqual(before.news, []);
+  const after = await run(moodle(), { [slot]: { ...before, checked: before.checked - 3600 } });
+  assert.deepEqual(after.news.map(n => [n.id, n.course]), [["o7", "Open one"]]); assert.equal(after.problem, "");
+  assert.equal((await run(moodle(), { [slot]: { ...after, checked: after.checked - 3600 } })).news.length, 1); // said once
+});
 test("a real sign-out still asks you to sign in, and keeps what it had", async () => {
   const s = await run(moodle({ list: no("servicerequireslogin") }), { "site:https://moodle.test": { checked: 5, due: [{ id: 3 }], seen: {} } });
   assert.match(s.problem, /Sign in/); assert.equal(s.checked, 5); assert.equal(s.due.length, 1);
