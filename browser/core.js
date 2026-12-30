@@ -95,7 +95,7 @@ function update(old, found, now) {
     seen[group] = [...new Set([...(before ?? []), ...items.map(i => i.id)])];
   }
   return { state: { ...old, seen, due: found.due ?? old.due ?? [], news: [...fresh, ...(old.news ?? [])].slice(0, 100),
-    checked: now, problem: found.problem ?? "", ...(found.courses ? { courses: found.courses, closed: found.closed ?? [], older: found.older ?? [] } : {}) }, fresh };
+    checked: now, problem: found.problem ?? "", ...(found.closed ? { closed: found.closed } : {}), ...(found.courses ? { courses: found.courses, closed: found.closed ?? [], older: found.older ?? [] } : {}) }, fresh };
 }
 
 // Due in the next day and not mentioned yet. A moved date is mentioned again.

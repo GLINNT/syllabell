@@ -37,7 +37,7 @@ if (!globalThis.syllabellReady) {
         groups[`c${c.id}`] = courseItems(course, state, config.root);
       } catch (e) {
         if (e.signedOut && !e.closed) throw e;
-        (e.closed ? closed : missed).push(course.name);
+        if (e.closed) closed.push(course); else missed.push(course.name);
       }
     }
     if (closed.length && closed.length === on.length) missed.push("any current courses"); // one or two closed ones are normal
@@ -51,7 +51,7 @@ if (!globalThis.syllabellReady) {
       groups.messages = r.notifications.map(n => ({ id: `n${n.id}`, title: plain(n.subject), kind: "message", course: "",
         url: ownLink(n.contexturl || config.root, config.root) }));
     } catch (e) { if (e.signedOut && !e.closed) throw e; } // some schools turn this off
-    return { root: config.root, groups, due, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
+    return { root: config.root, groups, due, closed, problem: missed.length ? `Couldn't read: ${missed.join(", ")}` : "" };
   }
 
   // One check at a time, even with several Moodle tabs open.
