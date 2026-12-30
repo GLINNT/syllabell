@@ -2,6 +2,10 @@
 
 Syllabell checks your school's Moodle and tells you what's new: files, assignments, quizzes, announcements and due dates. It used to be called Moodle Watch.
 
+**[Website](https://glinnt.github.io/syllabell/)** · **[Download](../../releases)** · **[Why Moodle doesn't always tell you about new files](https://glinnt.github.io/syllabell/new-files.html)**
+
+In standard Moodle, students only get a notification about a new file if the teacher ticks a box when saving it. Syllabell looks at the course itself, so it can find files nobody announced.
+
 ![The Syllabell page: upcoming due dates, then what's new](docs/page.png)
 
 **There are two versions: a browser add-on and an app.** Both show:
